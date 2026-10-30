@@ -33,6 +33,7 @@ sysinfo.txt
 *.aab
 *.unitypackage
 *.app
+*.slnx
 
 # OS
 .DS_Store
@@ -40,4 +41,4 @@ Thumbs.db
 
 # Secrets (kabhi commit nahi)
 *.secret
-**/NexusSecrets*.asset
+**/OneNetSecrets*.asset
