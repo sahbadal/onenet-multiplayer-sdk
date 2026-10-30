@@ -19,6 +19,8 @@ namespace OneNet
         public static OneNetSettings Settings =>
             _runtime != null ? _runtime.Settings : OneNetSettings.GetOrDefault();
 
+        public static ISession Session => GetService<ISession>();
+
         public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
 
         public static bool Supports(BackendCapabilities capabilities) =>
@@ -41,14 +43,14 @@ namespace OneNet
             if (createRunner) _runner = OneNetRunner.Create();
 
             Log.Info($"Ready (v{OneNetInfo.Version})");
-            SafeInvoke(OnReady, nameof(OnReady));
+            SafeEvents.Invoke(OnReady);
         }
 
         public static void Shutdown()
         {
             if (!IsReady) return;
 
-            SafeInvoke(OnShutdown, nameof(OnShutdown));
+            SafeEvents.Invoke(OnShutdown);
             _runtime.Stop();
             _runtime = null;
 
@@ -96,25 +98,9 @@ namespace OneNet
 
         private static IOneNetModule[] CreateDefaultModules() => new IOneNetModule[]
         {
-            new BackendModule()
+            new BackendModule(),
+            new SessionService()
         };
-
-        private static void SafeInvoke(Action evt, string name)
-        {
-            if (evt == null) return;
-
-            foreach (Action handler in evt.GetInvocationList())
-            {
-                try
-                {
-                    handler();
-                }
-                catch (Exception e)
-                {
-                    Log.Error($"{name} handler threw: {e}");
-                }
-            }
-        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

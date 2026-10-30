@@ -16,3 +16,4 @@
 - `Multiplayer.BackendId`, `Multiplayer.Supports(...)`, `Multiplayer.GetNative<T>()`.
 - Local backend: offline in-process rooms, players, host migration and targeted messages.
 - Error `ON-SESSION-011` (room already exists).
+- `Multiplayer.Session`: join/create/leave, private room codes, connect timeout, auto-reconnect, player list and events.
