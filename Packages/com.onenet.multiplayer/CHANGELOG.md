@@ -20,3 +20,5 @@
 - `NetWriter` / `NetReader` binary serializer (varint, zigzag, UTF-8, Unity vectors) and `INetSerializable`.
 - Internal message router with per-system channels.
 - `Multiplayer.Events`: targeted sends (All/Others/Host/Player), text and typed payloads, multiple subscribers, size limit, rate limit and filter hook.
+- `Multiplayer.Players`: player list, local player, nickname and properties sync, auto spawn/despawn of the player prefab.
+- `NetworkPlayer` component on avatars, `SpawnPoint` component and `ISpawnPointProvider`.

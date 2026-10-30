@@ -24,7 +24,7 @@ MonoBehaviour:
     autoReconnect: 1
     reconnectAttempts: 3
   player:
-    playerPrefab: {fileID: 0}
+    playerPrefab: {fileID: 1131641411816752388, guid: c2682dfeeb3ae5c479fba07ff0055251, type: 3}
     autoSpawn: 1
     autoDespawn: 1
   events:

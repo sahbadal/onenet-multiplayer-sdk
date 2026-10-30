@@ -21,6 +21,7 @@ namespace OneNet
 
         public static ISession Session => GetService<ISession>();
         public static IEvents Events => GetService<IEvents>();
+        public static IPlayers Players => GetService<IPlayers>();
 
         public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
 
@@ -102,7 +103,8 @@ namespace OneNet
             new BackendModule(),
             new MessageRouter(),
             new SessionService(),
-            new EventsService()
+            new EventsService(),
+            new PlayersService()
         };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
