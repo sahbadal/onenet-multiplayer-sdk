@@ -11,3 +11,6 @@
 - Auto bootstrap before first scene load; no scene object required.
 - `Multiplayer` facade: `IsReady`, `OnReady`, `OnShutdown`, `WhenReady`, `Initialize`, `Shutdown`.
 - Module lifecycle (`IOneNetModule`, `IOneNetTickable`) and `ServiceRegistry`.
+- Backend abstraction: `INetworkBackend`, `IBackendFactory`, `BackendCapabilities`.
+- `BackendRegistry` with auto-discovery via `[OneNetBackend]` and priority-based `auto` selection.
+- `Multiplayer.BackendId`, `Multiplayer.Supports(...)`, `Multiplayer.GetNative<T>()`.

@@ -19,8 +19,16 @@ namespace OneNet
         public static OneNetSettings Settings =>
             _runtime != null ? _runtime.Settings : OneNetSettings.GetOrDefault();
 
+        public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
+
+        public static bool Supports(BackendCapabilities capabilities) =>
+            TryGetBackend(out var backend) && backend.Capabilities.HasAll(capabilities);
+
+        public static T GetNative<T>() where T : class =>
+            TryGetBackend(out var backend) ? backend.Native as T : null;
+
         public static void Initialize() =>
-            Initialize(OneNetSettings.GetOrDefault(), Array.Empty<IOneNetModule>(), Application.isPlaying);
+            Initialize(OneNetSettings.GetOrDefault(), CreateDefaultModules(), Application.isPlaying);
 
         internal static void Initialize(OneNetSettings settings, IEnumerable<IOneNetModule> modules, bool createRunner)
         {
@@ -78,7 +86,18 @@ namespace OneNet
             return _runtime.Services.Get<T>();
         }
 
+        internal static bool TryGetBackend(out INetworkBackend backend)
+        {
+            backend = null;
+            return IsReady && _runtime.Services.TryGet(out backend);
+        }
+
         internal static void Tick(float deltaTime) => _runtime?.Tick(deltaTime);
+
+        private static IOneNetModule[] CreateDefaultModules() => new IOneNetModule[]
+        {
+            new BackendModule()
+        };
 
         private static void SafeInvoke(Action evt, string name)
         {
