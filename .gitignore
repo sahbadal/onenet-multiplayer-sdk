@@ -44,3 +44,11 @@ Thumbs.db
 # Secrets (kabhi commit nahi)
 *.secret
 **/OneNetSecrets*.asset
+
+# Local sandbox for manual testing (never committed)
+/Assets/_Sandbox/
+/Assets/_Sandbox.meta
+
+# Generated per project by OneNet
+/Assets/OneNet/
+/Assets/OneNet.meta
