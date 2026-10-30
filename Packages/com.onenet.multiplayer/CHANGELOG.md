@@ -17,3 +17,6 @@
 - Local backend: offline in-process rooms, players, host migration and targeted messages.
 - Error `ON-SESSION-011` (room already exists).
 - `Multiplayer.Session`: join/create/leave, private room codes, connect timeout, auto-reconnect, player list and events.
+- `NetWriter` / `NetReader` binary serializer (varint, zigzag, UTF-8, Unity vectors) and `INetSerializable`.
+- Internal message router with per-system channels.
+- `Multiplayer.Events`: targeted sends (All/Others/Host/Player), text and typed payloads, multiple subscribers, size limit, rate limit and filter hook.

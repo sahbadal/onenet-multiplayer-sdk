@@ -20,6 +20,7 @@ namespace OneNet
             _runtime != null ? _runtime.Settings : OneNetSettings.GetOrDefault();
 
         public static ISession Session => GetService<ISession>();
+        public static IEvents Events => GetService<IEvents>();
 
         public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
 
@@ -99,7 +100,9 @@ namespace OneNet
         private static IOneNetModule[] CreateDefaultModules() => new IOneNetModule[]
         {
             new BackendModule(),
-            new SessionService()
+            new MessageRouter(),
+            new SessionService(),
+            new EventsService()
         };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
