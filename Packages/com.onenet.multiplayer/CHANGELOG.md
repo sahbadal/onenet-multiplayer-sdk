@@ -3,3 +3,6 @@
 ## [0.1.0] - Unreleased
 ### Added
 - Package skeleton with Core, Editor, Local transport and test assemblies.
+- `OneNetLog` logger with levels, module prefix, replaceable sink, and `ModuleLog` helper.
+- `OneNetError` + `OneNetErrors` catalog with stable `ON-AREA-000` codes and fix hints.
+- `Result` / `Result<T>` types for failures without exceptions.
