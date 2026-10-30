@@ -6,3 +6,5 @@
 - `OneNetLog` logger with levels, module prefix, replaceable sink, and `ModuleLog` helper.
 - `OneNetError` + `OneNetErrors` catalog with stable `ON-AREA-000` codes and fix hints.
 - `Result` / `Result<T>` types for failures without exceptions.
+- `OneNetSettings` asset, auto-created at `Assets/OneNet/` and added to Preloaded Assets.
+- Project Settings page (`Project Settings > OneNet`) and `Tools > OneNet > Settings` menu.
