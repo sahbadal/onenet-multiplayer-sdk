@@ -8,3 +8,6 @@
 - `Result` / `Result<T>` types for failures without exceptions.
 - `OneNetSettings` asset, auto-created at `Assets/OneNet/` and added to Preloaded Assets.
 - Project Settings page (`Project Settings > OneNet`) and `Tools > OneNet > Settings` menu.
+- Auto bootstrap before first scene load; no scene object required.
+- `Multiplayer` facade: `IsReady`, `OnReady`, `OnShutdown`, `WhenReady`, `Initialize`, `Shutdown`.
+- Module lifecycle (`IOneNetModule`, `IOneNetTickable`) and `ServiceRegistry`.
