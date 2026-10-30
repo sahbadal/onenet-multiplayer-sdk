@@ -70,6 +70,10 @@ namespace OneNet
             public static readonly OneNetError Disconnected = new OneNetError(
                 "ON-SESSION-010", "Disconnected from the session.",
                 "Check the detail for the reason. Reconnect is automatic if enabled in settings.");
+
+            public static readonly OneNetError RoomExists = new OneNetError(
+                "ON-SESSION-011", "A room with this name already exists.",
+                "Use Join or JoinOrCreate, or pick another name.");
         }
 
         public static class Player

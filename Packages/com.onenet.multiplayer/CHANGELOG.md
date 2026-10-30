@@ -14,3 +14,5 @@
 - Backend abstraction: `INetworkBackend`, `IBackendFactory`, `BackendCapabilities`.
 - `BackendRegistry` with auto-discovery via `[OneNetBackend]` and priority-based `auto` selection.
 - `Multiplayer.BackendId`, `Multiplayer.Supports(...)`, `Multiplayer.GetNative<T>()`.
+- Local backend: offline in-process rooms, players, host migration and targeted messages.
+- Error `ON-SESSION-011` (room already exists).
