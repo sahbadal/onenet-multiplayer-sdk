@@ -1,4 +1,3 @@
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -14,7 +13,7 @@ namespace OneNet.Editor
         {
             OneNetSettings.EditorLoader = Load;
             // Creating assets during domain reload/import is unsafe; wait one editor tick.
-            EditorApplication.delayCall += EnsureExists;
+            EditorApplication.delayCall += OnEditorReady;
         }
 
         internal static OneNetSettings Load()
@@ -31,36 +30,24 @@ namespace OneNet.Editor
         internal static OneNetSettings GetOrCreate()
         {
             var settings = Load();
-            if (settings == null)
-            {
-                if (!AssetDatabase.IsValidFolder(Folder))
-                    AssetDatabase.CreateFolder("Assets", "OneNet");
+            if (settings != null) return settings;
 
-                settings = ScriptableObject.CreateInstance<OneNetSettings>();
-                AssetDatabase.CreateAsset(settings, AssetPath);
-                AssetDatabase.SaveAssets();
-                OneNetLog.Info("Settings", $"Created {AssetPath}");
-            }
+            if (!AssetDatabase.IsValidFolder(Folder))
+                AssetDatabase.CreateFolder("Assets", "OneNet");
 
-            EnsurePreloaded(settings);
+            settings = ScriptableObject.CreateInstance<OneNetSettings>();
+            AssetDatabase.CreateAsset(settings, AssetPath);
+            AssetDatabase.SaveAssets();
+            OneNetLog.Info("Settings", $"Created {AssetPath}");
             return settings;
         }
 
-        private static void EnsureExists()
+        private static void OnEditorReady()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+
             GetOrCreate();
-        }
-
-        // Preloaded assets load automatically in builds, so no Resources folder is needed.
-        private static void EnsurePreloaded(OneNetSettings settings)
-        {
-            var preloaded = PlayerSettings.GetPreloadedAssets().ToList();
-            if (preloaded.Contains(settings)) return;
-
-            preloaded.RemoveAll(asset => asset is OneNetSettings);
-            preloaded.Add(settings);
-            PlayerSettings.SetPreloadedAssets(preloaded.ToArray());
+            OneNetBuildPreloader.RemoveSettings();
         }
     }
 }
