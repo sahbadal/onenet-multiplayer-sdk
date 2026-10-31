@@ -1,0 +1,21 @@
+{
+    "name": "OneNet.Adapter.Fusion",
+    "rootNamespace": "OneNet.PhotonFusion",
+    "references": [
+        "OneNet.Core",
+        "Fusion.Unity",
+        "Photon.Realtime",
+        "Photon.Client"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONENET_FUSION"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

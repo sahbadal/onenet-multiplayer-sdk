@@ -52,3 +52,7 @@ Thumbs.db
 # Generated per project by OneNet
 /Assets/OneNet/
 /Assets/OneNet.meta
+
+# Photon SDK (imported per machine from the Asset Store, contains App IDs)
+/Assets/Photon/
+/Assets/Photon.meta

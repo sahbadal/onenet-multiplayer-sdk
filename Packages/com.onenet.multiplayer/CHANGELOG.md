@@ -6,7 +6,7 @@
 - `OneNetLog` logger with levels, module prefix, replaceable sink, and `ModuleLog` helper.
 - `OneNetError` + `OneNetErrors` catalog with stable `ON-AREA-000` codes and fix hints.
 - `Result` / `Result<T>` types for failures without exceptions.
-- `OneNetSettings` asset, auto-created at `Assets/OneNet/`; added to Preloaded Assets only during builds.
+- `OneNetSettings` asset, auto-created at `Assets/OneNet/` and added to Preloaded Assets.
 - Project Settings page (`Project Settings > OneNet`) and `Tools > OneNet > Settings` menu.
 - Auto bootstrap before first scene load; no scene object required.
 - `Multiplayer` facade: `IsReady`, `OnReady`, `OnShutdown`, `WhenReady`, `Initialize`, `Shutdown`.
@@ -22,3 +22,5 @@
 - `Multiplayer.Events`: targeted sends (All/Others/Host/Player), text and typed payloads, multiple subscribers, size limit, rate limit and filter hook.
 - `Multiplayer.Players`: player list, local player, nickname and properties sync, auto spawn/despawn of the player prefab.
 - `NetworkPlayer` component on avatars, `SpawnPoint` component and `ISpawnPointProvider`.
+- Photon Fusion 2 adapter (Shared mode): sessions, players and messaging over Fusion reliable data.
+- Editor backend detector that sets `ONENET_FUSION` automatically when Fusion is installed.
