@@ -9,12 +9,14 @@ namespace OneNet
         [SerializeField] internal SessionOptions session = new SessionOptions();
         [SerializeField] internal PlayerOptions player = new PlayerOptions();
         [SerializeField] internal EventOptions events = new EventOptions();
+        [SerializeField] internal SyncOptions sync = new SyncOptions();
         [SerializeField] internal VoiceOptions voice = new VoiceOptions();
 
         public GeneralOptions General => general;
         public SessionOptions Session => session;
         public PlayerOptions Player => player;
         public EventOptions Events => events;
+        public SyncOptions Sync => sync;
         public VoiceOptions Voice => voice;
 
         private static OneNetSettings _instance;
@@ -59,11 +61,13 @@ namespace OneNet
             session ??= new SessionOptions();
             player ??= new PlayerOptions();
             events ??= new EventOptions();
+            sync ??= new SyncOptions();
             voice ??= new VoiceOptions();
 
             general.Sanitize();
             session.Sanitize();
             events.Sanitize();
+            sync.Sanitize();
         }
 
         private void OnEnable()

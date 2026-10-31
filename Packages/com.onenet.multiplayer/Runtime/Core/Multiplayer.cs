@@ -90,6 +90,12 @@ namespace OneNet
             return _runtime.Services.Get<T>();
         }
 
+        internal static bool TryGetService<T>(out T service) where T : class
+        {
+            service = null;
+            return IsReady && _runtime.Services.TryGet(out service);
+        }
+
         internal static bool TryGetBackend(out INetworkBackend backend)
         {
             backend = null;
@@ -104,7 +110,8 @@ namespace OneNet
             new MessageRouter(),
             new SessionService(),
             new EventsService(),
-            new PlayersService()
+            new PlayersService(),
+            new SyncService()
         };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
