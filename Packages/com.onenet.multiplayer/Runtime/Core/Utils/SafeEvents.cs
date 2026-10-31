@@ -37,5 +37,21 @@ namespace OneNet
                 }
             }
         }
+
+        public static void Invoke<T1, T2>(Action<T1, T2> evt, T1 arg1, T2 arg2)
+        {
+            if (evt == null) return;
+            foreach (Action<T1, T2> handler in evt.GetInvocationList())
+            {
+                try
+                {
+                    handler(arg1, arg2);
+                }
+                catch (Exception e)
+                {
+                    Log.Error($"Handler {handler.Method.Name} threw: {e}");
+                }
+            }
+        }
     }
 }

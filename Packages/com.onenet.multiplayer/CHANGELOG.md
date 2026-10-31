@@ -27,3 +27,7 @@
 - `NetworkTransform` component: owner-driven position/rotation/scale sync with snapshot interpolation, keyframes, send-rate limit, change thresholds and teleport.
 - `INetworkIdentity` interface; `NetworkPlayer` implements it.
 - Sync settings section (send rate, interpolation delay, keyframe interval, thresholds).
+- `Multiplayer.Objects` and `NetworkEntity`: spawn/despawn registered prefabs, late-join replay, scene objects with deterministic ids.
+- Ownership: request, transfer, owner-leave handling (destroy or authority takeover), authority = lowest player id.
+- `NetBehaviour` base class with `OnNetworkSpawned`, `OnNetworkDespawned`, `OnOwnerChanged` and `IsMine` (works on avatars and objects).
+- Objects settings section (network prefab list) and `ON-OBJECT-*` errors.

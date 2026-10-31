@@ -22,6 +22,7 @@ namespace OneNet
         public static ISession Session => GetService<ISession>();
         public static IEvents Events => GetService<IEvents>();
         public static IPlayers Players => GetService<IPlayers>();
+        public static IObjects Objects => GetService<IObjects>();
 
         public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
 
@@ -111,6 +112,7 @@ namespace OneNet
             new SessionService(),
             new EventsService(),
             new PlayersService(),
+            new ObjectsService(),
             new SyncService()
         };
 

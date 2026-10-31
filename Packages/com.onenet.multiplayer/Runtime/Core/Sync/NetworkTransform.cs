@@ -23,6 +23,7 @@ namespace OneNet
         private SyncService _service;
         private bool _registered;
         private uint _registeredId;
+        private int _lastOwner = int.MinValue;
 
         private TransformSnapshot _lastSent;
         private bool _hasSent;
@@ -54,6 +55,16 @@ namespace OneNet
         internal void Step(double now, float deltaTime)
         {
             if (!EnsureRegistered()) return;
+
+            int owner = OwnerId;
+            if (owner != _lastOwner)
+            {
+                // A new owner has its own clock, so old snapshots and send state no longer apply.
+                _lastOwner = owner;
+                _buffer.Clear();
+                _hasSent = false;
+                _lastKeyframeTime = double.NegativeInfinity;
+            }
 
             if (IsOwner) Capture(now);
             else Apply(deltaTime);

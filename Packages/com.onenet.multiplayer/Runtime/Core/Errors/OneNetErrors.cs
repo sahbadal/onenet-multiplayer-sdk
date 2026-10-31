@@ -105,5 +105,28 @@ namespace OneNet
                 "ON-RPC-004", "Too many events sent too quickly.",
                 "Send less often, or raise the rate limit in settings.");
         }
+
+        public static class Objects
+        {
+            public static readonly OneNetError PrefabNotRegistered = new OneNetError(
+                "ON-OBJECT-001", "This prefab is not in the network prefab list.",
+                "Add it to Tools > OneNet > Settings > Objects > Prefabs. Every client needs the same list.");
+
+            public static readonly OneNetError MissingEntity = new OneNetError(
+                "ON-OBJECT-002", "The prefab has no NetworkEntity component on its root.",
+                "Add Component > OneNet > Network Entity on the prefab root.");
+
+            public static readonly OneNetError NotOwner = new OneNetError(
+                "ON-OBJECT-003", "Only the owner of this object can do that.",
+                "Check IsMine first, or call RequestOwnership.");
+
+            public static readonly OneNetError UnknownObject = new OneNetError(
+                "ON-OBJECT-004", "This object is not spawned on the network.",
+                "Spawn it with Multiplayer.Objects.Spawn, or join a session for scene objects.");
+
+            public static readonly OneNetError OwnershipDenied = new OneNetError(
+                "ON-OBJECT-005", "This object does not allow ownership requests.",
+                "Enable Allow Ownership Requests on its NetworkEntity.");
+        }
     }
 }

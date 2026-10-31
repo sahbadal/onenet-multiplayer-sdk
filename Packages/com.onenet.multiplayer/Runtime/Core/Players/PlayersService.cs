@@ -376,6 +376,7 @@ namespace OneNet
             marker.Info = player;
 
             player.Avatar = avatar;
+            NetBehaviourDispatch.Spawned(avatar);
             SafeEvents.Invoke(AvatarSpawned, player);
         }
 
@@ -385,6 +386,7 @@ namespace OneNet
             player.Avatar = null;
             if (avatar == null) return;
 
+            NetBehaviourDispatch.Despawned(avatar);
             if (Application.isPlaying) Object.Destroy(avatar);
             else Object.DestroyImmediate(avatar);
 
