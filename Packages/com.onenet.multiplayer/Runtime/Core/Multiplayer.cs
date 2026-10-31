@@ -113,7 +113,8 @@ namespace OneNet
             new EventsService(),
             new PlayersService(),
             new ObjectsService(),
-            new SyncService()
+            new SyncService(),
+            new NetVarService()
         };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

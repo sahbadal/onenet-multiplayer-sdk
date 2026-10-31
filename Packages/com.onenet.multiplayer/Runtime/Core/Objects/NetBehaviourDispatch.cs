@@ -4,10 +4,12 @@ namespace OneNet
 {
     internal static class NetBehaviourDispatch
     {
+        // The index of each behaviour must match on every client, so the same hierarchy order is used everywhere.
         public static void Spawned(GameObject go)
         {
             if (go == null) return;
-            foreach (var behaviour in go.GetComponentsInChildren<NetBehaviour>(true)) behaviour.InvokeSpawned();
+            var behaviours = go.GetComponentsInChildren<NetBehaviour>(true);
+            for (int i = 0; i < behaviours.Length; i++) behaviours[i].InvokeSpawned(i);
         }
 
         public static void Despawned(GameObject go)

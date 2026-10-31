@@ -31,3 +31,4 @@
 - Ownership: request, transfer, owner-leave handling (destroy or authority takeover), authority = lowest player id.
 - `NetBehaviour` base class with `OnNetworkSpawned`, `OnNetworkDespawned`, `OnOwnerChanged` and `IsMine` (works on avatars and objects).
 - Objects settings section (network prefab list) and `ON-OBJECT-*` errors.
+- `NetVar<T>` synced variables on `NetBehaviour`: owner-only writes, change batching, late-join replay, `Changed` events, `INetSerializable` support.
