@@ -6,6 +6,7 @@ namespace OneNet
         Players = 2,
         Objects = 3,
         Sync = 4,
-        Vars = 5
+        Vars = 5,
+        Diagnostics = 6
     }
 }

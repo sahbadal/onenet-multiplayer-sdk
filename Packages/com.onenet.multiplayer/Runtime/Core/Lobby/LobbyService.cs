@@ -29,7 +29,7 @@ namespace OneNet
             _options = context.Settings.Session;
 
             if (context.Services.TryGet(out INetworkBackend backend))
-                _roomList = backend as IRoomListBackend;
+                _roomList = backend.Find<IRoomListBackend>();
 
             if (_roomList != null) _roomList.RoomListUpdated += OnRoomList;
 

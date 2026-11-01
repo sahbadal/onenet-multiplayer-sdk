@@ -12,6 +12,7 @@ namespace OneNet
         [SerializeField] internal EventOptions events = new EventOptions();
         [SerializeField] internal SyncOptions sync = new SyncOptions();
         [SerializeField] internal VoiceOptions voice = new VoiceOptions();
+        [SerializeField] internal DiagnosticsOptions diagnostics = new DiagnosticsOptions();
 
         public GeneralOptions General => general;
         public SessionOptions Session => session;
@@ -20,6 +21,7 @@ namespace OneNet
         public EventOptions Events => events;
         public SyncOptions Sync => sync;
         public VoiceOptions Voice => voice;
+        public DiagnosticsOptions Diagnostics => diagnostics;
 
         private static OneNetSettings _instance;
         private static OneNetSettings _fallback;
@@ -66,12 +68,14 @@ namespace OneNet
             events ??= new EventOptions();
             sync ??= new SyncOptions();
             voice ??= new VoiceOptions();
+            diagnostics ??= new DiagnosticsOptions();
 
             general.Sanitize();
             session.Sanitize();
             objects.Sanitize();
             events.Sanitize();
             sync.Sanitize();
+            diagnostics.Sanitize();
         }
 
         private void OnEnable()

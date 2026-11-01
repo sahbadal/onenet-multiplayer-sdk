@@ -19,6 +19,7 @@ namespace OneNet
         public int Order => ModuleOrder;
         public bool HasBackend => _backend != null;
         public bool IsConnected => _backend != null && _backend.IsConnected;
+        public NetworkStats Stats { get; } = new NetworkStats();
 
         public void Initialize(OneNetContext context)
         {
@@ -51,12 +52,14 @@ namespace OneNet
             if (!_backend.IsConnected) return OneNetErrors.Rpc.NotAvailable;
 
             _backend.Send(target, playerId, writer.ToSegment(), delivery);
+            Stats.RecordSent(writer.Length);
             return Result.Ok();
         }
 
         private void OnMessage(int senderId, ArraySegment<byte> data, DeliveryMode delivery)
         {
             if (data.Count == 0) return;
+            Stats.RecordReceived(data.Count);
             _reader.Reset(data);
 
             try

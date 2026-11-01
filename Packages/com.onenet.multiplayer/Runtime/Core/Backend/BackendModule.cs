@@ -1,3 +1,5 @@
+using System;
+
 namespace OneNet
 {
     internal sealed class BackendModule : IOneNetModule, IOneNetTickable
@@ -25,6 +27,14 @@ namespace OneNet
             {
                 Log.Error(OneNetErrors.Core.NoBackend.With($"Factory '{factory.Id}' returned null."));
                 return;
+            }
+
+            var diagnostics = context.Settings.Diagnostics;
+            if (diagnostics.Simulate && DiagnosticsOptions.IsDevelopment)
+            {
+                _backend = new SimulatedBackend(_backend, diagnostics, Environment.TickCount);
+                Log.Warning($"Network simulation is ON: {diagnostics.LatencyMs} ms ±{diagnostics.JitterMs} ms, " +
+                            $"{diagnostics.PacketLossPercent:0.#}% loss.");
             }
 
             context.Services.Register(_backend);

@@ -37,3 +37,6 @@
 - `Multiplayer.Lobby`: live room list (open, visible, non-full rooms) through the optional `IRoomListBackend`.
 - `Session.QuickMatchAsync` with property filters and `Session.CreateRoomAsync(RoomOptions)`; reconnects return to the same room.
 - Local and Fusion backends support room lists, random matchmaking and room properties.
+- `Multiplayer.Diagnostics`: network stats (totals and per-second rates) and per-player ping.
+- Network simulation (latency, jitter, unreliable packet loss) as a backend decorator, editor and development builds only.
+- Stats overlay toggled with F3 in the editor and development builds; validator warns when simulation is left on.
