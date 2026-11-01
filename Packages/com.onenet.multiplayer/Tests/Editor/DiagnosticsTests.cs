@@ -75,6 +75,25 @@ namespace OneNet.Tests
             return disposable;
         }
 
+        private NetworkSimulation Simulation(int latencyMs, int jitterMs = 0, float lossPercent = 0f) =>
+            new NetworkSimulation(_settings.diagnostics)
+            {
+                Enabled = true,
+                LatencyMs = latencyMs,
+                JitterMs = jitterMs,
+                PacketLossPercent = lossPercent
+            };
+
+        private (SimulatedBackend simulated, LocalBackend other) SimulatedPair(NetworkSimulation simulation, int seed = 1)
+        {
+            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), simulation, seed));
+            var other = Track(new LocalBackend(_hub));
+            Start(simulated);
+            Start(other);
+            simulated.Poll(0f);
+            return (simulated, other);
+        }
+
         private static void Start(INetworkBackend backend)
         {
             var result = backend.StartAsync(new SessionStartArgs { SessionName = "room" }, CancellationToken.None).Result;
@@ -157,16 +176,19 @@ namespace OneNet.Tests
         }
 
         [Test]
+        public void PingHistory_RecordsSamplesWhileConnected()
+        {
+            var a = Track(new Client(_hub, _settings));
+
+            for (int i = 0; i < 4; i++) a.Diagnostics.Tick(0.25f);
+
+            Assert.AreEqual(4, a.Diagnostics.PingHistory.Count);
+        }
+
+        [Test]
         public void Simulation_DelaysMessagesByLatency()
         {
-            _settings.diagnostics.latencyMs = 100;
-            _settings.diagnostics.jitterMs = 0;
-            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), _settings.diagnostics, 1));
-            var other = Track(new LocalBackend(_hub));
-            Start(simulated);
-            Start(other);
-            simulated.Poll(0f);
-
+            var (simulated, other) = SimulatedPair(Simulation(100));
             int received = 0;
             simulated.MessageReceived += (_, __, ___) => received++;
 
@@ -184,15 +206,7 @@ namespace OneNet.Tests
         [Test]
         public void Simulation_DropsOnlyUnreliable()
         {
-            _settings.diagnostics.latencyMs = 0;
-            _settings.diagnostics.jitterMs = 0;
-            _settings.diagnostics.packetLossPercent = 100f;
-            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), _settings.diagnostics, 1));
-            var other = Track(new LocalBackend(_hub));
-            Start(simulated);
-            Start(other);
-            simulated.Poll(0f);
-
+            var (simulated, other) = SimulatedPair(Simulation(0, 0, 100f));
             var modes = new List<DeliveryMode>();
             simulated.MessageReceived += (_, __, mode) => modes.Add(mode);
 
@@ -206,14 +220,7 @@ namespace OneNet.Tests
         [Test]
         public void Simulation_KeepsReliableOrderWithJitter()
         {
-            _settings.diagnostics.latencyMs = 50;
-            _settings.diagnostics.jitterMs = 50;
-            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), _settings.diagnostics, 7));
-            var other = Track(new LocalBackend(_hub));
-            Start(simulated);
-            Start(other);
-            simulated.Poll(0f);
-
+            var (simulated, other) = SimulatedPair(Simulation(50, 50), seed: 7);
             var order = new List<byte>();
             simulated.MessageReceived += (_, data, __) => order.Add(data.Array[data.Offset]);
 
@@ -227,10 +234,58 @@ namespace OneNet.Tests
         }
 
         [Test]
+        public void Simulation_TurnedOffAtRuntime_FlushesHeldMessagesInOrder()
+        {
+            var simulation = Simulation(500);
+            var (simulated, other) = SimulatedPair(simulation);
+            var order = new List<byte>();
+            simulated.MessageReceived += (_, data, __) => order.Add(data.Array[data.Offset]);
+
+            other.Send(MessageTarget.Others, PlayerIds.None, Bytes(1), DeliveryMode.Reliable);
+            other.Send(MessageTarget.Others, PlayerIds.None, Bytes(2), DeliveryMode.Reliable);
+            simulated.Poll(0.01f);
+            Assert.IsEmpty(order);
+
+            simulation.Enabled = false;
+            other.Send(MessageTarget.Others, PlayerIds.None, Bytes(3), DeliveryMode.Reliable);
+            simulated.Poll(0f);
+
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, order);
+            Assert.AreEqual(0, simulated.PendingCount);
+        }
+
+        [Test]
+        public void Simulation_Disabled_PassesThroughImmediately()
+        {
+            var simulation = Simulation(500);
+            simulation.Enabled = false;
+            var (simulated, other) = SimulatedPair(simulation);
+            int received = 0;
+            simulated.MessageReceived += (_, __, ___) => received++;
+
+            other.Send(MessageTarget.Others, PlayerIds.None, Bytes(1), DeliveryMode.Reliable);
+            simulated.Poll(0f);
+
+            Assert.AreEqual(1, received);
+        }
+
+        [Test]
+        public void Simulation_ResetToSettings_RestoresDefaults()
+        {
+            _settings.diagnostics.latencyMs = 250;
+            var simulation = Simulation(10);
+
+            simulation.ResetToSettings();
+
+            Assert.AreEqual(250, simulation.LatencyMs);
+            Assert.IsFalse(simulation.Enabled);
+        }
+
+        [Test]
         public void Lobby_StillFindsRoomList_ThroughSimulation()
         {
             var services = new ServiceRegistry();
-            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), _settings.diagnostics, 1));
+            var simulated = Track(new SimulatedBackend(new LocalBackend(_hub), Simulation(0), 1));
             services.Register<INetworkBackend>(simulated);
 
             var lobby = new LobbyService();

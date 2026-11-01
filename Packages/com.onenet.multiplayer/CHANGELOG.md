@@ -40,3 +40,5 @@
 - `Multiplayer.Diagnostics`: network stats (totals and per-second rates) and per-player ping.
 - Network simulation (latency, jitter, unreliable packet loss) as a backend decorator, editor and development builds only.
 - Stats overlay toggled with F3 in the editor and development builds; validator warns when simulation is left on.
+- Diagnostics window: draggable and collapsible, with Overview, Players, Network, Objects and Simulation tabs, ping graph, DPI scaling.
+- Runtime `NetworkSimulation` controls (live latency, jitter and loss sliders); changes are never saved to the settings asset.

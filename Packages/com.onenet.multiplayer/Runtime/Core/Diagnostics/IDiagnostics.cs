@@ -3,6 +3,9 @@ namespace OneNet
     public interface IDiagnostics
     {
         NetworkStats Stats { get; }
+
+        // Null in release builds.
+        NetworkSimulation Simulation { get; }
         bool IsSimulating { get; }
         bool OverlayVisible { get; set; }
 

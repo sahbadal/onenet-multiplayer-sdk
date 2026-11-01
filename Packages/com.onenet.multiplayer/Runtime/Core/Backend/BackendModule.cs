@@ -29,12 +29,18 @@ namespace OneNet
                 return;
             }
 
-            var diagnostics = context.Settings.Diagnostics;
-            if (diagnostics.Simulate && DiagnosticsOptions.IsDevelopment)
+            if (DiagnosticsOptions.IsDevelopment)
             {
-                _backend = new SimulatedBackend(_backend, diagnostics, Environment.TickCount);
-                Log.Warning($"Network simulation is ON: {diagnostics.LatencyMs} ms ±{diagnostics.JitterMs} ms, " +
-                            $"{diagnostics.PacketLossPercent:0.#}% loss.");
+                // Always wrapped in development so simulation can be switched on at runtime from the overlay.
+                var simulation = new NetworkSimulation(context.Settings.Diagnostics);
+                _backend = new SimulatedBackend(_backend, simulation, Environment.TickCount);
+                context.Services.Register(simulation);
+
+                if (simulation.Enabled)
+                {
+                    Log.Warning($"Network simulation is ON: {simulation.LatencyMs} ms ±{simulation.JitterMs} ms, " +
+                                $"{simulation.PacketLossPercent:0.#}% loss.");
+                }
             }
 
             context.Services.Register(_backend);

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 
 namespace OneNet
@@ -7,6 +6,9 @@ namespace OneNet
     internal sealed class DiagnosticsService : IDiagnostics, IOneNetModule, IOneNetTickable
     {
         public const int ModuleOrder = -400;
+        public const int PingHistoryLength = 40;
+
+        private const float PingHistoryInterval = 0.25f;
         private const float Smoothing = 0.2f;
 
         private enum MessageType : byte
@@ -18,18 +20,23 @@ namespace OneNet
         private static readonly NetworkStats EmptyStats = new NetworkStats();
 
         private readonly Dictionary<int, float> _pings = new Dictionary<int, float>();
+        private readonly List<float> _pingHistory = new List<float>(PingHistoryLength);
 
         private MessageRouter _router;
         private ISession _session;
+        private IPlayers _players;
+        private IObjects _objects;
         private INetworkBackend _backend;
         private DiagnosticsOptions _options;
         private DiagnosticsOverlay _overlay;
         private double _clock;
         private double _nextPing;
+        private float _historyTimer;
 
         public int Order => ModuleOrder;
         public NetworkStats Stats => _router != null ? _router.Stats : EmptyStats;
-        public bool IsSimulating => _backend.Find<SimulatedBackend>() != null;
+        public NetworkSimulation Simulation { get; private set; }
+        public bool IsSimulating => Simulation != null && Simulation.Enabled;
         public bool OverlayVisible { get; set; }
 
         public int AveragePing
@@ -43,12 +50,21 @@ namespace OneNet
             }
         }
 
+        internal ISession Session => _session;
+        internal IPlayers Players => _players;
+        internal IObjects Objects => _objects;
+        internal string BackendId => _backend?.Id;
+        internal IReadOnlyList<float> PingHistory => _pingHistory;
+
         public void Initialize(OneNetContext context)
         {
             _options = context.Settings.Diagnostics;
             OverlayVisible = _options.OverlayVisibleOnStart;
 
             context.Services.TryGet(out _backend);
+            context.Services.TryGet(out _players);
+            context.Services.TryGet(out _objects);
+            if (context.Services.TryGet(out NetworkSimulation simulation)) Simulation = simulation;
 
             if (context.Services.TryGet(out _router))
                 _router.Register(MessageChannel.Diagnostics, OnMessage);
@@ -77,9 +93,13 @@ namespace OneNet
             }
 
             _session = null;
+            _players = null;
+            _objects = null;
             _router = null;
             _backend = null;
+            Simulation = null;
             _pings.Clear();
+            _pingHistory.Clear();
         }
 
         public void Tick(float deltaTime)
@@ -88,8 +108,17 @@ namespace OneNet
             if (_router == null) return;
 
             _router.Stats.Update(deltaTime);
+            if (!_router.IsConnected) return;
 
-            if (!_router.IsConnected || _clock < _nextPing) return;
+            _historyTimer += deltaTime;
+            if (_historyTimer >= PingHistoryInterval)
+            {
+                _historyTimer = 0f;
+                if (_pingHistory.Count == PingHistoryLength) _pingHistory.RemoveAt(0);
+                _pingHistory.Add(AveragePing);
+            }
+
+            if (_clock < _nextPing) return;
             _nextPing = _clock + _options.PingInterval;
 
             var writer = _router.Begin(MessageChannel.Diagnostics);
@@ -101,40 +130,19 @@ namespace OneNet
         public int GetPing(int playerId) =>
             _pings.TryGetValue(playerId, out float ping) ? Mathf.RoundToInt(ping) : -1;
 
-        internal string BuildReport()
+        internal string StatusLine()
         {
-            var text = new StringBuilder();
-            text.AppendLine($"<b>OneNet {OneNetInfo.Version}</b>   {(_backend != null ? _backend.Id : "no backend")}");
+            if (_session == null || _session.State == SessionState.Idle) return "Not in a session";
 
-            if (_session != null)
-            {
-                string room = _session.Name != null ? $" '{_session.Name}'" : string.Empty;
-                string host = _session.IsHost ? "  (host)" : string.Empty;
-                text.AppendLine($"Session: {_session.State}{room}  Players: {_session.Players.Count}{host}");
+            int ping = AveragePing;
+            return $"{_session.State}  |  {_session.Players.Count} players  |  {(ping < 0 ? "-" : ping + " ms")}";
+        }
 
-                int average = AveragePing;
-                text.AppendLine($"Ping: {(average < 0 ? "-" : average + " ms")}");
-                foreach (int playerId in _session.Players)
-                {
-                    if (playerId == _session.LocalPlayerId) continue;
-                    int ping = GetPing(playerId);
-                    text.AppendLine($"   Player {playerId}: {(ping < 0 ? "-" : ping + " ms")}");
-                }
-            }
-
-            var stats = Stats;
-            text.AppendLine($"In:  {FormatBytes(stats.BytesReceivedPerSecond)}/s   {stats.MessagesReceivedPerSecond:0} msg/s");
-            text.AppendLine($"Out: {FormatBytes(stats.BytesSentPerSecond)}/s   {stats.MessagesSentPerSecond:0} msg/s");
-            text.AppendLine($"Total: in {FormatBytes(stats.BytesReceived)}, out {FormatBytes(stats.BytesSent)}");
-
-            if (IsSimulating)
-            {
-                text.AppendLine($"<color=#ffcc33>Simulating {_options.LatencyMs} ms ±{_options.JitterMs}, " +
-                                $"{_options.PacketLossPercent:0.#}% loss</color>");
-            }
-
-            text.Append($"<color=#999999>{_options.OverlayKey} to hide</color>");
-            return text.ToString();
+        internal static string FormatBytes(double bytes)
+        {
+            if (bytes < 1024) return $"{bytes:0} B";
+            if (bytes < 1024 * 1024) return $"{bytes / 1024:0.0} KB";
+            return $"{bytes / (1024 * 1024):0.00} MB";
         }
 
         private void OnMessage(int senderId, NetReader reader, DeliveryMode delivery)
@@ -163,13 +171,10 @@ namespace OneNet
 
         private void OnPlayerLeft(int playerId) => _pings.Remove(playerId);
 
-        private void OnLeft(DisconnectReason reason) => _pings.Clear();
-
-        private static string FormatBytes(double bytes)
+        private void OnLeft(DisconnectReason reason)
         {
-            if (bytes < 1024) return $"{bytes:0} B";
-            if (bytes < 1024 * 1024) return $"{bytes / 1024:0.0} KB";
-            return $"{bytes / (1024 * 1024):0.00} MB";
+            _pings.Clear();
+            _pingHistory.Clear();
         }
     }
 }

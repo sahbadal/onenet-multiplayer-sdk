@@ -26,7 +26,7 @@ namespace OneNet
         }
 
         private readonly INetworkBackend _inner;
-        private readonly DiagnosticsOptions _options;
+        private readonly NetworkSimulation _simulation;
         private readonly Random _random;
         private readonly List<Pending> _pending = new List<Pending>();
         private readonly List<Pending> _due = new List<Pending>();
@@ -35,10 +35,10 @@ namespace OneNet
         private double _lastReliableRelease;
         private long _sequence;
 
-        public SimulatedBackend(INetworkBackend inner, DiagnosticsOptions options, int seed)
+        public SimulatedBackend(INetworkBackend inner, NetworkSimulation simulation, int seed)
         {
             _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _options = options;
+            _simulation = simulation ?? throw new ArgumentNullException(nameof(simulation));
             _random = new Random(seed);
 
             _inner.PlayerJoined += OnPlayerJoined;
@@ -48,7 +48,7 @@ namespace OneNet
         }
 
         public INetworkBackend Inner => _inner;
-        public DiagnosticsOptions Options => _options;
+        public NetworkSimulation Simulation => _simulation;
         public int PendingCount => _pending.Count;
 
         public string Id => _inner.Id;
@@ -75,8 +75,12 @@ namespace OneNet
         public void Poll(float deltaTime)
         {
             _clock += deltaTime;
+
+            // When simulation was just switched off, held messages go out first to keep reliable order.
+            if (!_simulation.Enabled) Release(true);
+
             _inner.Poll(deltaTime);
-            Release();
+            Release(false);
         }
 
         public void Dispose()
@@ -91,10 +95,16 @@ namespace OneNet
 
         private void OnInnerMessage(int senderId, ArraySegment<byte> data, DeliveryMode delivery)
         {
-            if (delivery == DeliveryMode.Unreliable && _random.NextDouble() * 100.0 < _options.PacketLossPercent) return;
+            if (!_simulation.Enabled)
+            {
+                MessageReceived?.Invoke(senderId, data, delivery);
+                return;
+            }
 
-            double jitter = _options.JitterMs > 0 ? (_random.NextDouble() * 2.0 - 1.0) * _options.JitterMs : 0.0;
-            double releaseTime = _clock + Math.Max(0.0, _options.LatencyMs + jitter) / 1000.0;
+            if (delivery == DeliveryMode.Unreliable && _random.NextDouble() * 100.0 < _simulation.PacketLossPercent) return;
+
+            double jitter = _simulation.JitterMs > 0 ? (_random.NextDouble() * 2.0 - 1.0) * _simulation.JitterMs : 0.0;
+            double releaseTime = _clock + Math.Max(0.0, _simulation.LatencyMs + jitter) / 1000.0;
 
             // Reliable messages stay in order, like a real reliable channel.
             if (delivery == DeliveryMode.Reliable)
@@ -108,14 +118,14 @@ namespace OneNet
             _pending.Add(new Pending(releaseTime, _sequence++, senderId, copy, delivery));
         }
 
-        private void Release()
+        private void Release(bool all)
         {
             if (_pending.Count == 0) return;
 
             _due.Clear();
             for (int i = _pending.Count - 1; i >= 0; i--)
             {
-                if (_pending[i].ReleaseTime > _clock) continue;
+                if (!all && _pending[i].ReleaseTime > _clock) continue;
                 _due.Add(_pending[i]);
                 _pending.RemoveAt(i);
             }
