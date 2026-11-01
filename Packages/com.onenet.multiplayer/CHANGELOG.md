@@ -32,3 +32,5 @@
 - `NetBehaviour` base class with `OnNetworkSpawned`, `OnNetworkDespawned`, `OnOwnerChanged` and `IsMine` (works on avatars and objects).
 - Objects settings section (network prefab list) and `ON-OBJECT-*` errors.
 - `NetVar<T>` synced variables on `NetBehaviour`: owner-only writes, change batching, late-join replay, `Changed` events, `INetSerializable` support.
+- Setup Window (`Tools > OneNet > Setup`): status cards, backend selection, validation with fixes, settings editor; opens once per project.
+- Extensible validation framework (`IValidationRule`) with core rules for backend, player prefab, network prefabs, sync and scene setup.
