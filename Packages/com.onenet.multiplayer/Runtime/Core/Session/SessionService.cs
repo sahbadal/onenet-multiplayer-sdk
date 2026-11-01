@@ -11,6 +11,24 @@ namespace OneNet
         private const int MaxNameLength = 64;
         private const int MaxPrivateCodeAttempts = 3;
 
+        private sealed class StartRequest
+        {
+            public StartRequest(string name, SessionJoinMode mode)
+            {
+                Name = name;
+                Mode = mode;
+            }
+
+            public string Name { get; }
+            public SessionJoinMode Mode { get; }
+            public bool IsVisible { get; set; } = true;
+            public int MaxPlayers { get; set; }
+            public IReadOnlyDictionary<string, string> Properties { get; set; }
+            public string Code { get; set; }
+
+            public bool IsRandom => Mode == SessionJoinMode.Random || Mode == SessionJoinMode.RandomOrCreate;
+        }
+
         private static readonly ModuleLog Log = new ModuleLog("Session");
 
         private readonly SortedSet<int> _players = new SortedSet<int>();
@@ -79,20 +97,42 @@ namespace OneNet
         }
 
         public Task<Result> JoinOrCreateAsync(string sessionName = null, CancellationToken cancellationToken = default) =>
-            StartAsync(OrRandom(sessionName), SessionJoinMode.JoinOrCreate, true, null, cancellationToken);
+            StartAsync(new StartRequest(OrRandom(sessionName), SessionJoinMode.JoinOrCreate), cancellationToken);
 
         public Task<Result> CreateAsync(string sessionName = null, CancellationToken cancellationToken = default) =>
-            StartAsync(OrRandom(sessionName), SessionJoinMode.Create, true, null, cancellationToken);
+            StartAsync(new StartRequest(OrRandom(sessionName), SessionJoinMode.Create), cancellationToken);
+
+        public Task<Result> CreateRoomAsync(RoomOptions options, CancellationToken cancellationToken = default)
+        {
+            if (options == null)
+                return Task.FromResult(Fail(OneNetErrors.Core.InvalidArgument.With("Room options are null.")));
+
+            var request = new StartRequest(OrRandom(options.Name), SessionJoinMode.Create)
+            {
+                IsVisible = options.IsVisible,
+                MaxPlayers = options.MaxPlayers,
+                Properties = options.Properties
+            };
+            return StartAsync(request, cancellationToken);
+        }
 
         public Task<Result> JoinAsync(string sessionName, CancellationToken cancellationToken = default) =>
-            StartAsync(sessionName, SessionJoinMode.Join, true, null, cancellationToken);
+            StartAsync(new StartRequest(sessionName, SessionJoinMode.Join), cancellationToken);
+
+        public Task<Result> QuickMatchAsync(IReadOnlyDictionary<string, string> filters = null, bool createIfNone = true,
+            CancellationToken cancellationToken = default)
+        {
+            var mode = createIfNone ? SessionJoinMode.RandomOrCreate : SessionJoinMode.Random;
+            return StartAsync(new StartRequest(null, mode) { Properties = filters }, cancellationToken);
+        }
 
         public async Task<Result<string>> CreatePrivateAsync(CancellationToken cancellationToken = default)
         {
             for (int i = 0; i < MaxPrivateCodeAttempts; i++)
             {
                 string code = RoomCodes.Generate();
-                var result = await StartAsync(code, SessionJoinMode.Create, false, code, cancellationToken);
+                var request = new StartRequest(code, SessionJoinMode.Create) { IsVisible = false, Code = code };
+                var result = await StartAsync(request, cancellationToken);
 
                 if (result.IsSuccess) return Result<string>.Ok(code);
                 if (result.Error != OneNetErrors.Session.RoomExists) return result.Error;
@@ -110,7 +150,7 @@ namespace OneNet
                 return Task.FromResult(Fail(error));
             }
 
-            return StartAsync(normalized, SessionJoinMode.Join, true, normalized, cancellationToken);
+            return StartAsync(new StartRequest(normalized, SessionJoinMode.Join) { Code = normalized }, cancellationToken);
         }
 
         public async Task LeaveAsync()
@@ -125,18 +165,23 @@ namespace OneNet
             EndSession(wasInSession ? DisconnectReason.Requested : (DisconnectReason?)null, null);
         }
 
-        private async Task<Result> StartAsync(string sessionName, SessionJoinMode mode, bool isVisible, string code,
-            CancellationToken cancellationToken)
+        private async Task<Result> StartAsync(StartRequest request, CancellationToken cancellationToken)
         {
             if (_backend == null) return Fail(OneNetErrors.Core.NoBackend);
             if (State != SessionState.Idle) return Fail(OneNetErrors.Session.AlreadyActive);
 
-            string name = sessionName?.Trim();
-            if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
+            string name = request.Name?.Trim();
+            if (!request.IsRandom && (string.IsNullOrEmpty(name) || name.Length > MaxNameLength))
                 return Fail(OneNetErrors.Session.InvalidName.With($"Name must be 1-{MaxNameLength} characters."));
 
-            var args = SessionStartArgs.FromSettings(_options, name, mode);
-            args.IsVisible = isVisible;
+            var propertyError = RoomProperties.Validate(request.Properties);
+            if (!propertyError.IsNone) return Fail(propertyError);
+
+            var args = SessionStartArgs.FromSettings(_options, request.IsRandom ? null : name, request.Mode);
+            args.IsVisible = request.IsVisible;
+            if (request.MaxPlayers > 0) args.MaxPlayers = Math.Min(request.MaxPlayers, SessionOptions.MaxPlayersLimit);
+            if (request.Properties != null)
+                foreach (var pair in request.Properties) args.Properties[pair.Key] = pair.Value;
 
             SetState(SessionState.Connecting);
             var result = await ConnectAsync(args, cancellationToken);
@@ -154,11 +199,15 @@ namespace OneNet
                 return Fail(result.Error);
             }
 
+            // Random joins only learn the room name now; reconnects must go back to this exact room.
+            string actualName = _backend.SessionName ?? name;
+            args.SessionName = actualName;
+
             _activeArgs = args;
-            Name = name;
-            Code = code;
+            Name = actualName;
+            Code = request.Code;
             SetState(SessionState.Connected);
-            Log.Info($"Joined '{name}' as player {LocalPlayerId}");
+            Log.Info($"Joined '{actualName}' as player {LocalPlayerId}");
             SafeEvents.Invoke(Joined);
             return Result.Ok();
         }
@@ -184,7 +233,7 @@ namespace OneNet
 
                     connectCts.Cancel();
                     _ = StopIfLateSuccessAsync(start);
-                    return Result.Fail(OneNetErrors.Session.Timeout.With(args.SessionName));
+                    return Result.Fail(OneNetErrors.Session.Timeout.With(args.SessionName ?? "quick match"));
                 }
                 catch (OperationCanceledException)
                 {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Fusion;
@@ -10,13 +11,14 @@ using Object = UnityEngine.Object;
 
 namespace OneNet.PhotonFusion
 {
-    public sealed class FusionBackend : INetworkBackend
+    public sealed class FusionBackend : INetworkBackend, IRoomListBackend
     {
         public const string BackendId = "fusion";
 
         public const BackendCapabilities SupportedCapabilities =
             BackendCapabilities.SharedMode |
-            BackendCapabilities.HostMigration;
+            BackendCapabilities.HostMigration |
+            BackendCapabilities.RoomList;
 
         private const int OneNetKey = 0x4F4E4554;
         private const byte FlagHostOnly = 1;
@@ -28,6 +30,7 @@ namespace OneNet.PhotonFusion
         private readonly Queue<byte[]> _loopback = new Queue<byte[]>();
 
         private NetworkRunner _runner;
+        private NetworkRunner _lobbyRunner;
         private FusionCallbacks _callbacks;
         private bool _starting;
         private bool _stopping;
@@ -40,11 +43,16 @@ namespace OneNet.PhotonFusion
         public bool IsConnected => _runner != null && _runner.IsRunning && !_starting;
         public bool IsHost => IsConnected && (_runner.IsSharedModeMasterClient || _runner.IsServer);
         public int LocalPlayerId => _runner != null && _runner.IsRunning ? _runner.LocalPlayer.PlayerId : PlayerIds.None;
+        public string SessionName => IsConnected ? _runner.SessionInfo.Name : null;
+        public bool IsBrowsing => _lobbyRunner != null;
 
         public event Action<int> PlayerJoined;
         public event Action<int> PlayerLeft;
         public event Action<DisconnectReason, string> Disconnected;
         public event Action<int, ArraySegment<byte>, DeliveryMode> MessageReceived;
+        public event Action<IReadOnlyList<RoomInfo>> RoomListUpdated;
+
+        private FusionCallbacks Callbacks => _callbacks ??= new FusionCallbacks(this);
 
         public async Task<Result> StartAsync(SessionStartArgs args, CancellationToken cancellationToken)
         {
@@ -54,23 +62,27 @@ namespace OneNet.PhotonFusion
             if (args.Topology != NetworkTopology.Shared)
                 return OneNetErrors.Core.NotSupported.With("The Fusion adapter supports Shared mode only for now.");
 
-            var appSettings = PhotonAppSettings.Global.AppSettings.GetCopy();
-            if (!IsAutoRegion(args.Region)) appSettings.FixedRegion = args.Region;
+            // One Photon connection at a time: leave the lobby before entering a session.
+            await StopBrowsingAsync();
 
+            bool joinOnly = args.JoinMode == SessionJoinMode.Join || args.JoinMode == SessionJoinMode.Random;
             var startArgs = new StartGameArgs
             {
                 GameMode = GameMode.Shared,
-                SessionName = args.SessionName,
+                // An empty name makes Fusion join a random session that matches SessionProperties.
+                SessionName = string.IsNullOrEmpty(args.SessionName) ? null : args.SessionName,
                 PlayerCount = args.MaxPlayers,
                 IsOpen = args.IsOpen,
                 IsVisible = args.IsVisible,
-                EnableClientSessionCreation = args.JoinMode != SessionJoinMode.Join,
+                EnableClientSessionCreation = !joinOnly,
                 SessionProperties = ToSessionProperties(args.Properties),
-                CustomPhotonAppSettings = appSettings
+                CustomPhotonAppSettings = CreateAppSettings(args.Region)
             };
 
-            var runner = CreateRunner();
+            var runner = CreateRunner("[OneNet] Fusion Runner");
+            _runner = runner;
             _starting = true;
+
             StartGameResult result;
             try
             {
@@ -91,7 +103,7 @@ namespace OneNet.PhotonFusion
             if (!result.Ok)
             {
                 DestroyRunner();
-                return MapStartFailure(result, args.SessionName);
+                return MapStartFailure(result, args.SessionName ?? "quick match");
             }
 
             if (cancellationToken.IsCancellationRequested)
@@ -100,7 +112,7 @@ namespace OneNet.PhotonFusion
                 return OneNetErrors.Session.Cancelled;
             }
 
-            Log.Info($"Started Fusion session '{args.SessionName}' in region '{runner.SessionInfo.Region}'");
+            Log.Info($"Started Fusion session '{runner.SessionInfo.Name}' in region '{runner.SessionInfo.Region}'");
             return Result.Ok();
         }
 
@@ -110,6 +122,70 @@ namespace OneNet.PhotonFusion
 
             await ShutdownRunnerAsync();
             Disconnected?.Invoke(DisconnectReason.Requested, null);
+        }
+
+        public async Task<Result> StartBrowsingAsync(string region, CancellationToken cancellationToken)
+        {
+            if (cancellationToken.IsCancellationRequested) return OneNetErrors.Session.Cancelled;
+            if (_lobbyRunner != null) return Result.Ok();
+            if (_runner != null) return OneNetErrors.Session.AlreadyActive;
+
+            var lobby = CreateRunner("[OneNet] Fusion Lobby");
+            _lobbyRunner = lobby;
+
+            StartGameResult result;
+            try
+            {
+                result = await lobby.JoinSessionLobby(SessionLobby.Shared, customAppSettings: CreateAppSettings(region));
+            }
+            catch (Exception e)
+            {
+                await StopBrowsingAsync();
+                return OneNetErrors.Session.ConnectionFailed.With(e.Message);
+            }
+
+            // StopBrowsingAsync ran while the lobby was joining.
+            if (lobby != _lobbyRunner) return OneNetErrors.Session.Cancelled;
+
+            if (!result.Ok)
+            {
+                // A failed JoinSessionLobby already shuts the runner down and destroys it.
+                _lobbyRunner = null;
+                return MapStartFailure(result, "lobby");
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await StopBrowsingAsync();
+                return OneNetErrors.Session.Cancelled;
+            }
+
+            Log.Info($"Browsing rooms in region '{lobby.LobbyInfo.Region}'");
+            return Result.Ok();
+        }
+
+        public async Task StopBrowsingAsync()
+        {
+            var lobby = _lobbyRunner;
+            if (lobby == null) return;
+            _lobbyRunner = null;
+
+            try
+            {
+                await lobby.Shutdown();
+            }
+            catch (Exception e)
+            {
+                Log.Warning($"Leaving the lobby failed: {e.Message}");
+            }
+            finally
+            {
+                if (lobby != null)
+                {
+                    lobby.RemoveCallbacks(Callbacks);
+                    if (lobby.gameObject != null) Object.Destroy(lobby.gameObject);
+                }
+            }
         }
 
         public void Send(MessageTarget target, int playerId, ArraySegment<byte> payload, DeliveryMode delivery)
@@ -168,31 +244,57 @@ namespace OneNet.PhotonFusion
         public void Dispose()
         {
             if (_runner != null) _ = ShutdownRunnerAsync();
+            if (_lobbyRunner != null) _ = StopBrowsingAsync();
         }
 
-        internal void HandlePlayerJoined(PlayerRef player)
+        internal void HandlePlayerJoined(NetworkRunner runner, PlayerRef player)
         {
+            if (runner != _runner) return;
             _players[player.PlayerId] = player;
             PlayerJoined?.Invoke(player.PlayerId);
         }
 
-        internal void HandlePlayerLeft(PlayerRef player)
+        internal void HandlePlayerLeft(NetworkRunner runner, PlayerRef player)
         {
+            if (runner != _runner) return;
             _players.Remove(player.PlayerId);
             PlayerLeft?.Invoke(player.PlayerId);
         }
 
-        internal void HandleShutdown(ShutdownReason reason)
+        internal void HandleShutdown(NetworkRunner runner, ShutdownReason reason)
         {
-            if (_starting || _stopping || _runner == null) return;
+            if (runner == _lobbyRunner)
+            {
+                _lobbyRunner = null;
+                return;
+            }
+
+            if (runner != _runner || _starting || _stopping) return;
 
             Log.Warning($"Fusion runner shut down: {reason}");
             DestroyRunner();
             Disconnected?.Invoke(MapShutdown(reason), reason.ToString());
         }
 
-        internal void HandleData(PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> data)
+        internal void HandleSessionList(NetworkRunner runner, List<SessionInfo> sessions)
         {
+            if (runner != _lobbyRunner) return;
+
+            var rooms = new List<RoomInfo>(sessions.Count);
+            foreach (var session in sessions)
+            {
+                if (session == null) continue;
+                rooms.Add(new RoomInfo(session.Name, session.PlayerCount, session.MaxPlayers, session.IsOpen,
+                    ToTextProperties(session.Properties)));
+            }
+
+            RoomListUpdated?.Invoke(rooms);
+        }
+
+        internal void HandleData(NetworkRunner runner, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> data)
+        {
+            if (runner != _runner) return;
+
             key.GetInts(out int keyId, out _, out _, out _);
             if (keyId != OneNetKey || data.Length < 1) return;
 
@@ -204,17 +306,15 @@ namespace OneNet.PhotonFusion
             MessageReceived?.Invoke(sender.PlayerId, new ArraySegment<byte>(payload), DeliveryMode.Reliable);
         }
 
-        private NetworkRunner CreateRunner()
+        private NetworkRunner CreateRunner(string objectName)
         {
-            var go = new GameObject("[OneNet] Fusion Runner");
+            var go = new GameObject(objectName);
             Object.DontDestroyOnLoad(go);
 
-            _runner = go.AddComponent<NetworkRunner>();
-            _runner.ProvideInput = false;
-
-            _callbacks ??= new FusionCallbacks(this);
-            _runner.AddCallbacks(_callbacks);
-            return _runner;
+            var runner = go.AddComponent<NetworkRunner>();
+            runner.ProvideInput = false;
+            runner.AddCallbacks(Callbacks);
+            return runner;
         }
 
         private async Task ShutdownRunnerAsync()
@@ -246,7 +346,7 @@ namespace OneNet.PhotonFusion
             _loopback.Clear();
 
             if (runner == null) return;
-            runner.RemoveCallbacks(_callbacks);
+            runner.RemoveCallbacks(Callbacks);
             if (runner.gameObject != null) Object.Destroy(runner.gameObject);
         }
 
@@ -272,12 +372,36 @@ namespace OneNet.PhotonFusion
             _loopback.Enqueue(copy);
         }
 
+        private static FusionAppSettings CreateAppSettings(string region)
+        {
+            var settings = PhotonAppSettings.Global.AppSettings.GetCopy();
+            if (!IsAutoRegion(region)) settings.FixedRegion = region;
+            return settings;
+        }
+
         private static Dictionary<string, SessionProperty> ToSessionProperties(Dictionary<string, string> properties)
         {
             if (properties == null || properties.Count == 0) return null;
 
             var result = new Dictionary<string, SessionProperty>();
             foreach (var pair in properties) result[pair.Key] = pair.Value;
+            return result;
+        }
+
+        private static Dictionary<string, string> ToTextProperties(IReadOnlyDictionary<string, SessionProperty> properties)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (properties == null) return result;
+
+            foreach (var pair in properties)
+            {
+                var value = pair.Value;
+                if (value.IsString) result[pair.Key] = (string)value;
+                else if (value.IsInt) result[pair.Key] = ((int)value).ToString(CultureInfo.InvariantCulture);
+                else if (value.PropertyValue is bool flag) result[pair.Key] = flag ? "true" : "false";
+                else result[pair.Key] = value.PropertyValue?.ToString();
+            }
+
             return result;
         }
 

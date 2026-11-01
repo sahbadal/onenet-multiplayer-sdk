@@ -10,6 +10,7 @@ namespace OneNet.Tests
         public string Id => "hanging";
         public BackendCapabilities Capabilities => BackendCapabilities.SharedMode;
         public object Native => this;
+        public string SessionName => null;
         public bool IsConnected => false;
         public bool IsHost => false;
         public int LocalPlayerId => PlayerIds.None;

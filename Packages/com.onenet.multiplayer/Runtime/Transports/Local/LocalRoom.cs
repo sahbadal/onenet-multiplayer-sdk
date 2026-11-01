@@ -30,6 +30,8 @@ namespace OneNet.Transport.Local
             Properties = new Dictionary<string, string>(args.Properties, StringComparer.Ordinal);
         }
 
+        public RoomInfo ToInfo() => new RoomInfo(Name, PlayerCount, MaxPlayers, IsOpen, Properties);
+
         public int Join(LocalBackend backend)
         {
             int id = _nextPlayerId++;
@@ -44,6 +46,7 @@ namespace OneNet.Transport.Local
             foreach (var member in _members)
                 backend.EnqueuePlayerJoined(member.Id);
 
+            _hub.NotifyChanged();
             return id;
         }
 
@@ -63,6 +66,8 @@ namespace OneNet.Transport.Local
 
             foreach (var member in _members)
                 member.Backend.EnqueuePlayerLeft(playerId);
+
+            _hub.NotifyChanged();
         }
 
         public void Route(int senderId, MessageTarget target, int playerId, ArraySegment<byte> payload, DeliveryMode delivery)

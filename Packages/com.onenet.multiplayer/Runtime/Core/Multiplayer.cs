@@ -20,6 +20,7 @@ namespace OneNet
             _runtime != null ? _runtime.Settings : OneNetSettings.GetOrDefault();
 
         public static ISession Session => GetService<ISession>();
+        public static ILobby Lobby => GetService<ILobby>();
         public static IEvents Events => GetService<IEvents>();
         public static IPlayers Players => GetService<IPlayers>();
         public static IObjects Objects => GetService<IObjects>();
@@ -110,6 +111,7 @@ namespace OneNet
             new BackendModule(),
             new MessageRouter(),
             new SessionService(),
+            new LobbyService(),
             new EventsService(),
             new PlayersService(),
             new ObjectsService(),

@@ -34,3 +34,6 @@
 - `NetVar<T>` synced variables on `NetBehaviour`: owner-only writes, change batching, late-join replay, `Changed` events, `INetSerializable` support.
 - Setup Window (`Tools > OneNet > Setup`): status cards, backend selection, validation with fixes, settings editor; opens once per project.
 - Extensible validation framework (`IValidationRule`) with core rules for backend, player prefab, network prefabs, sync and scene setup.
+- `Multiplayer.Lobby`: live room list (open, visible, non-full rooms) through the optional `IRoomListBackend`.
+- `Session.QuickMatchAsync` with property filters and `Session.CreateRoomAsync(RoomOptions)`; reconnects return to the same room.
+- Local and Fusion backends support room lists, random matchmaking and room properties.

@@ -4,6 +4,8 @@ namespace OneNet
     {
         Create,
         Join,
-        JoinOrCreate
+        JoinOrCreate,
+        Random,
+        RandomOrCreate
     }
 }

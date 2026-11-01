@@ -16,6 +16,7 @@ namespace OneNet.Tests
         public string Id { get; }
         public BackendCapabilities Capabilities { get; }
         public object Native => this;
+        public string SessionName => IsConnected ? "fake" : null;
 
         public bool IsConnected { get; private set; }
         public bool IsHost { get; private set; }

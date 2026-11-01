@@ -13,6 +13,7 @@ namespace OneNet
         bool IsConnected { get; }
         bool IsHost { get; }
         int LocalPlayerId { get; }
+        string SessionName { get; }
 
         event Action<int> PlayerJoined;
         event Action<int> PlayerLeft;

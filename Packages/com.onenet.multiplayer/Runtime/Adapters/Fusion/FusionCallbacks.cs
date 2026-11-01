@@ -17,13 +17,16 @@ namespace OneNet.PhotonFusion
         }
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) =>
-            Guard(() => _backend.HandlePlayerJoined(player));
+            Guard(() => _backend.HandlePlayerJoined(runner, player));
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) =>
-            Guard(() => _backend.HandlePlayerLeft(player));
+            Guard(() => _backend.HandlePlayerLeft(runner, player));
 
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) =>
-            Guard(() => _backend.HandleShutdown(shutdownReason));
+            Guard(() => _backend.HandleShutdown(runner, shutdownReason));
+
+        public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) =>
+            Guard(() => _backend.HandleSessionList(runner, sessionList));
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) =>
             Log.Warning($"Disconnected from server: {reason}");
@@ -33,7 +36,7 @@ namespace OneNet.PhotonFusion
             // Spans can't be captured by a lambda, so this callback is guarded inline.
             try
             {
-                _backend.HandleData(player, key, data);
+                _backend.HandleData(runner, player, key, data);
             }
             catch (Exception e)
             {
@@ -51,7 +54,6 @@ namespace OneNet.PhotonFusion
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
         public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
         public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message) { }
-        public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
         public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
         public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }

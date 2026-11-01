@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace OneNet.Transport.Local
 {
-    public sealed class LocalBackend : INetworkBackend
+    public sealed class LocalBackend : INetworkBackend, IRoomListBackend
     {
         public const BackendCapabilities SupportedCapabilities =
             BackendCapabilities.SharedMode |
@@ -31,12 +31,15 @@ namespace OneNet.Transport.Local
         public bool IsConnected => _room != null;
         public bool IsHost => _room != null && _room.HostId == LocalPlayerId;
         public int LocalPlayerId { get; private set; } = PlayerIds.None;
+        public string SessionName => _room?.Name;
         public string RoomName => _room?.Name;
+        public bool IsBrowsing { get; private set; }
 
         public event Action<int> PlayerJoined;
         public event Action<int> PlayerLeft;
         public event Action<DisconnectReason, string> Disconnected;
         public event Action<int, ArraySegment<byte>, DeliveryMode> MessageReceived;
+        public event Action<IReadOnlyList<RoomInfo>> RoomListUpdated;
 
         public Task<Result> StartAsync(SessionStartArgs args, CancellationToken cancellationToken)
         {
@@ -45,6 +48,8 @@ namespace OneNet.Transport.Local
             if (IsConnected) return Done(OneNetErrors.Session.AlreadyActive);
             if (!Capabilities.Supports(args.Topology))
                 return Done(OneNetErrors.Core.NotSupported.With($"Local backend does not support {args.Topology}."));
+
+            StopBrowsing();
 
             var opened = _hub.Open(args);
             if (opened.IsFailure) return Done(opened.Error);
@@ -60,6 +65,27 @@ namespace OneNet.Transport.Local
 
             LeaveRoom();
             Disconnected?.Invoke(DisconnectReason.Requested, null);
+            return Task.CompletedTask;
+        }
+
+        public Task<Result> StartBrowsingAsync(string region, CancellationToken cancellationToken)
+        {
+            if (cancellationToken.IsCancellationRequested) return Done(OneNetErrors.Session.Cancelled);
+            if (IsConnected) return Done(OneNetErrors.Session.AlreadyActive);
+
+            if (!IsBrowsing)
+            {
+                IsBrowsing = true;
+                _hub.Changed += OnHubChanged;
+            }
+
+            OnHubChanged();
+            return Task.FromResult(Result.Ok());
+        }
+
+        public Task StopBrowsingAsync()
+        {
+            StopBrowsing();
             return Task.CompletedTask;
         }
 
@@ -89,6 +115,7 @@ namespace OneNet.Transport.Local
 
         public void Dispose()
         {
+            StopBrowsing();
             if (IsConnected) LeaveRoom();
         }
 
@@ -108,6 +135,22 @@ namespace OneNet.Transport.Local
 
         internal void EnqueueMessage(int senderId, ArraySegment<byte> data, DeliveryMode delivery) =>
             _inbox.Enqueue(() => MessageReceived?.Invoke(senderId, data, delivery));
+
+        private void OnHubChanged()
+        {
+            var rooms = _hub.ListRooms();
+            _inbox.Enqueue(() =>
+            {
+                if (IsBrowsing) RoomListUpdated?.Invoke(rooms);
+            });
+        }
+
+        private void StopBrowsing()
+        {
+            if (!IsBrowsing) return;
+            IsBrowsing = false;
+            _hub.Changed -= OnHubChanged;
+        }
 
         private void LeaveRoom()
         {
