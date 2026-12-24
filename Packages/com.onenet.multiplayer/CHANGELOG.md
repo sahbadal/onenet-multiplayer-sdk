@@ -42,3 +42,5 @@
 - Stats overlay toggled with F3 in the editor and development builds; validator warns when simulation is left on.
 - Diagnostics window: draggable and collapsible, with Overview, Players, Network, Objects and Simulation tabs, ping graph, DPI scaling.
 - Runtime `NetworkSimulation` controls (live latency, jitter and loss sliders); changes are never saved to the settings asset.
+- Setup Window Test tab: build the open scene and play with 2-4 players (extra players run as small desktop windows).
+- Game profiles (Casual, Competitive, Turn-based, Large World) and a Run In Background validation rule.

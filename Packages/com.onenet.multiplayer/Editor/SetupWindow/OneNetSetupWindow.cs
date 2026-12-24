@@ -15,6 +15,7 @@ namespace OneNet.Editor
             Home,
             Backend,
             Validation,
+            Test,
             Settings
         }
 
@@ -28,12 +29,16 @@ namespace OneNet.Editor
         private List<ValidationIssue> _issues = new List<ValidationIssue>();
         private VisualElement _body;
         private Tab _tab;
+        private int _testPlayers = MultiplayerTestRunner.MinPlayers;
 
         [MenuItem("Tools/OneNet/Setup", priority = 0)]
         public static void Open() => ShowTab(Tab.Home);
 
         [MenuItem("Tools/OneNet/Validate Project", priority = 1)]
         private static void OpenValidation() => ShowTab(Tab.Validation);
+
+        [MenuItem("Tools/OneNet/Test With Multiple Players", priority = 2)]
+        private static void OpenTest() => ShowTab(Tab.Test);
 
         private static void ShowTab(Tab tab)
         {
@@ -112,7 +117,8 @@ namespace OneNet.Editor
                 case Tab.Home: BuildHome(settings); break;
                 case Tab.Backend: BuildBackend(settings); break;
                 case Tab.Validation: BuildValidation(); break;
-                case Tab.Settings: _body.Add(new InspectorElement(settings)); break;
+                case Tab.Test: BuildTest(); break;
+                case Tab.Settings: BuildSettings(settings); break;
             }
         }
 
@@ -149,6 +155,7 @@ namespace OneNet.Editor
             var actions = Row();
             actions.Add(new Button(Refresh) { text = "Validate" });
             actions.Add(FixAllButton());
+            actions.Add(new Button(() => Select(Tab.Test)) { text = "Test With Players" });
             actions.Add(new Button(() => SettingsService.OpenProjectSettings(OneNetSettingsProvider.SettingsPath))
             {
                 text = "Open Project Settings"
@@ -241,6 +248,82 @@ namespace OneNet.Editor
 
                 _body.Add(row);
             }
+        }
+
+        private void BuildTest()
+        {
+            _body.Add(new HelpBox(
+                "Builds the open scene as a development build, starts the extra players as small windows, " +
+                "then enters Play Mode here. Much lighter than running several editors.",
+                HelpBoxMessageType.Info));
+
+            bool desktop = MultiplayerTestRunner.IsDesktop(MultiplayerTestRunner.ActiveTarget);
+            if (!desktop)
+            {
+                _body.Add(new HelpBox("Switch the platform to Windows, Mac or Linux in Build Profiles to use this.",
+                    HelpBoxMessageType.Warning));
+            }
+
+            if (!PlayerSettings.runInBackground)
+            {
+                _body.Add(new HelpBox("Run In Background is off. Build & Play turns it on so unfocused windows stay connected.",
+                    HelpBoxMessageType.Warning));
+            }
+
+            var players = new SliderInt("Players", MultiplayerTestRunner.MinPlayers, MultiplayerTestRunner.MaxPlayers)
+            {
+                value = _testPlayers,
+                showInputField = true
+            };
+            players.style.marginTop = 6;
+            players.style.marginBottom = 6;
+            players.RegisterValueChangedCallback(change => _testPlayers = change.newValue);
+            _body.Add(players);
+
+            var actions = Row();
+            var build = new Button(() => MultiplayerTestRunner.BuildAndPlay(_testPlayers)) { text = "Build & Play" };
+            build.SetEnabled(desktop);
+            actions.Add(build);
+
+            var last = new Button(() => MultiplayerTestRunner.PlayWithLastBuild(_testPlayers)) { text = "Play with Last Build" };
+            last.SetEnabled(desktop && MultiplayerTestRunner.HasBuild);
+            actions.Add(last);
+
+            actions.Add(new Button(MultiplayerTestRunner.RevealBuildFolder) { text = "Open Build Folder" });
+            _body.Add(actions);
+
+            AddCard("Tips", "Testing on one machine",
+                "Rebuild after changing code. Play with Last Build is enough after changing only scenes or settings. " +
+                "Use headphones when testing voice. Press F3 in any window for the diagnostics window.",
+                Neutral);
+        }
+
+        private void BuildSettings(OneNetSettings settings)
+        {
+            var header = new Label("Game profile");
+            header.style.unityFontStyleAndWeight = FontStyle.Bold;
+            _body.Add(header);
+
+            var profiles = Row();
+            foreach (GameProfiles.Profile profile in Enum.GetValues(typeof(GameProfiles.Profile)))
+            {
+                var target = profile;
+                var button = new Button(() =>
+                {
+                    if (!EditorUtility.DisplayDialog("OneNet Setup",
+                            $"Apply the {target} profile?\n\n{GameProfiles.Describe(target)}", "Apply", "Cancel"))
+                    {
+                        return;
+                    }
+
+                    GameProfiles.Apply(settings, target);
+                    Refresh();
+                }) { text = target.ToString(), tooltip = GameProfiles.Describe(target) };
+                profiles.Add(button);
+            }
+            _body.Add(profiles);
+
+            _body.Add(new InspectorElement(settings));
         }
 
         private Button FixAllButton()
