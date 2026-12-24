@@ -1,16 +1,23 @@
 {
   "name": "com.onenet.multiplayer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "displayName": "OneNet Multiplayer",
-  "description": "One API for any multiplayer backend. Zero dependencies, zero manual setup.",
+  "description": "One multiplayer API for Unity on any backend: Photon Fusion 2, Netcode for GameObjects or offline. Sessions, matchmaking, players, sync, events, voice, UI kit and testing tools with zero manual setup.",
   "unity": "2022.3",
+  "license": "MIT",
   "author": {
-    "name": "OneNet"
+    "name": "Badal",
+    "url": "https://github.com/sahbadal"
   },
+  "documentationUrl": "https://github.com/sahbadal/onenet-multiplayer-sdk/blob/main/Packages/com.onenet.multiplayer/README.md",
+  "changelogUrl": "https://github.com/sahbadal/onenet-multiplayer-sdk/blob/main/Packages/com.onenet.multiplayer/CHANGELOG.md",
+  "licensesUrl": "https://github.com/sahbadal/onenet-multiplayer-sdk/blob/main/Packages/com.onenet.multiplayer/LICENSE.md",
   "keywords": [
     "multiplayer",
     "networking",
     "netcode",
+    "fusion",
+    "ngo",
     "voice",
     "lobby"
   ],

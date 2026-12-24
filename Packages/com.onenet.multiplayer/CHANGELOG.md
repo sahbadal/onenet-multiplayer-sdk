@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.1.0] - Unreleased
+## [1.0.0] - 2026-12-24
 ### Added
 - Package skeleton with Core, Editor, Local transport and test assemblies.
 - `OneNetLog` logger with levels, module prefix, replaceable sink, and `ModuleLog` helper.
