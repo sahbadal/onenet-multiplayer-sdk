@@ -156,6 +156,7 @@ namespace OneNet.Editor
             actions.Add(new Button(Refresh) { text = "Validate" });
             actions.Add(FixAllButton());
             actions.Add(new Button(() => Select(Tab.Test)) { text = "Test With Players" });
+            actions.Add(new Button(ProjectReport.CopyToClipboard) { text = "Copy Project Report" });
             actions.Add(new Button(() => SettingsService.OpenProjectSettings(OneNetSettingsProvider.SettingsPath))
             {
                 text = "Open Project Settings"

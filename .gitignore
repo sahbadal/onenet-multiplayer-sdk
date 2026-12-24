@@ -56,3 +56,7 @@ Thumbs.db
 # Photon SDK (imported per machine from the Asset Store, contains App IDs)
 /Assets/Photon/
 /Assets/Photon.meta
+
+# Created by Netcode for GameObjects
+/Assets/DefaultNetworkPrefabs.asset
+/Assets/DefaultNetworkPrefabs.asset.meta

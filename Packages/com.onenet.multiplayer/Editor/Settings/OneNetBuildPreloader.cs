@@ -13,7 +13,7 @@ namespace OneNet.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             var assets = PlayerSettings.GetPreloadedAssets()
-                .Where(asset => asset != null && !(asset is OneNetSettings))
+                .Where(asset => !(asset is OneNetSettings))
                 .ToList();
 
             assets.Add(OneNetSettingsAsset.GetOrCreate());
@@ -27,7 +27,7 @@ namespace OneNet.Editor
         {
             var current = PlayerSettings.GetPreloadedAssets();
             var cleaned = current
-                .Where(asset => asset != null && !(asset is OneNetSettings))
+                .Where(asset => !(asset is OneNetSettings))
                 .ToArray();
 
             if (cleaned.Length == current.Length) return;

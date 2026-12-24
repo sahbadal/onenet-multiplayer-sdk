@@ -13,5 +13,12 @@
     "netcode",
     "voice",
     "lobby"
+  ],
+  "samples": [
+    {
+      "displayName": "Quick Start",
+      "description": "A ready-made scene: player prefab with synced color, spawn points and the Multiplayer UI.",
+      "path": "Samples~/QuickStart"
+    }
   ]
 }

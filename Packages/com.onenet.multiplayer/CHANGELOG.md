@@ -53,3 +53,6 @@
 - UI kit: Mic On/Off and Hold to Talk buttons, speaking players highlighted. Validation rule for voice enabled without a backend. `ON-VOICE-*` errors.
 - Photon Voice adapter (Fusion): voice per OneNet player without Fusion NetworkObjects, spatial voice following avatars, auto define `ONENET_PHOTON_VOICE`. Fusion adapter exposes `FusionBackend.GameRunnerCreated` for add-ons.
 - Netcode for GameObjects adapter: host/client over Unity Transport, join-or-host, host relays and stamps senders, roster sync, connection approval for max players, scene management left to the game. Session names can be "ip:port".
+- Quick Start sample with a one-click scene builder.
+- Documentation: getting started, API reference, backends, troubleshooting.
+- Tools > OneNet > Copy Project Report: OneNet setup and validation results for bug reports.
