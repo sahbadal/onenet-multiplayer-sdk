@@ -24,7 +24,6 @@ namespace OneNet.PhotonFusion
         private const byte FlagHostOnly = 1;
 
         private static readonly ModuleLog Log = new ModuleLog("Fusion");
-        private static readonly ReliableKey MessageKey = ReliableKey.FromInts(OneNetKey);
 
         private readonly Dictionary<int, PlayerRef> _players = new Dictionary<int, PlayerRef>();
         private readonly Queue<byte[]> _loopback = new Queue<byte[]>();
@@ -35,6 +34,7 @@ namespace OneNet.PhotonFusion
         private bool _starting;
         private bool _stopping;
         private bool _warnedUnreliable;
+        private int _sendSequence;
 
         public string Id => BackendId;
         public BackendCapabilities Capabilities => SupportedCapabilities;
@@ -295,7 +295,8 @@ namespace OneNet.PhotonFusion
         {
             if (runner != _runner) return;
 
-            key.GetInts(out int keyId, out _, out _, out _);
+            // Fusion does not report the original sender in Shared mode, so the sender id travels in the key.
+            key.GetInts(out int keyId, out _, out int senderId, out _);
             if (keyId != OneNetKey || data.Length < 1) return;
 
             byte flags = data[0];
@@ -303,7 +304,7 @@ namespace OneNet.PhotonFusion
 
             // Fusion's span is only valid during the callback, so the payload is copied.
             var payload = data.Slice(1).ToArray();
-            MessageReceived?.Invoke(sender.PlayerId, new ArraySegment<byte>(payload), DeliveryMode.Reliable);
+            MessageReceived?.Invoke(senderId > 0 ? senderId : sender.PlayerId, new ArraySegment<byte>(payload), DeliveryMode.Reliable);
         }
 
         private NetworkRunner CreateRunner(string objectName)
@@ -362,7 +363,9 @@ namespace OneNet.PhotonFusion
             var packet = new byte[payload.Count + 1];
             packet[0] = flags;
             if (payload.Count > 0) Buffer.BlockCopy(payload.Array, payload.Offset, packet, 1, payload.Count);
-            _runner.SendReliableDataToPlayer(player, MessageKey, packet);
+            // Fusion treats data with the same key as one transfer, so every message gets its own key.
+            var key = ReliableKey.FromInts(OneNetKey, unchecked(++_sendSequence), LocalPlayerId);
+            _runner.SendReliableDataToPlayer(player, key, packet);
         }
 
         private void Loopback(ArraySegment<byte> payload)
