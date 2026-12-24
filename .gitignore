@@ -60,3 +60,6 @@ Thumbs.db
 # Created by Netcode for GameObjects
 /Assets/DefaultNetworkPrefabs.asset
 /Assets/DefaultNetworkPrefabs.asset.meta
+
+# Internal planning notes (kept locally)
+/CHECKLIST.md
