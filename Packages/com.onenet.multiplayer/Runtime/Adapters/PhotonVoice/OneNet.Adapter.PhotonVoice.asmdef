@@ -1,0 +1,26 @@
+{
+    "name": "OneNet.Adapter.PhotonVoice",
+    "rootNamespace": "OneNet.PhotonVoiceAdapter",
+    "references": [
+        "OneNet.Core",
+        "OneNet.Adapter.Fusion",
+        "Fusion.Unity",
+        "Photon.Realtime",
+        "Photon.Client",
+        "PhotonVoice",
+        "PhotonVoice.API",
+        "PhotonVoice.Fusion"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONENET_FUSION",
+        "ONENET_PHOTON_VOICE"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

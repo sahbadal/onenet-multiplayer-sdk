@@ -73,6 +73,9 @@ namespace OneNet.PhotonFusion
         public event Action<int, ArraySegment<byte>, DeliveryMode> MessageReceived;
         public event Action<IReadOnlyList<RoomInfo>> RoomListUpdated;
 
+        // Lets add-ons such as voice attach components to the runner before the session starts.
+        public static event Action<NetworkRunner> GameRunnerCreated;
+
         private FusionCallbacks Callbacks => _callbacks ??= new FusionCallbacks(this);
 
         internal static FusionBackend ForRunner(NetworkRunner runner) =>
@@ -106,6 +109,14 @@ namespace OneNet.PhotonFusion
             var runner = CreateRunner("[OneNet] Fusion Runner");
             _runner = runner;
             ByRunner[runner] = this;
+            try
+            {
+                GameRunnerCreated?.Invoke(runner);
+            }
+            catch (Exception e)
+            {
+                Log.Error($"GameRunnerCreated handler threw: {e}");
+            }
             _starting = true;
 
             StartGameResult result;
