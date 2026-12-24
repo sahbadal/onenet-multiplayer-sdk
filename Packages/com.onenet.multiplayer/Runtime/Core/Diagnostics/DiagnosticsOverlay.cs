@@ -134,7 +134,9 @@ namespace OneNet
             }
 
             int ping = _service.AveragePing;
-            Row("Ping", ping < 0 ? "-" : $"{ping} ms", ping < 0 ? (Color?)null : PingColor(ping));
+            Row("Player ping", ping < 0 ? "-" : $"{ping} ms", ping < 0 ? (Color?)null : PingColor(ping));
+            int serverPing = _service.ServerPing;
+            if (serverPing >= 0) Row("Server ping", $"{serverPing} ms", ServerPingColor(serverPing));
             DrawPingGraph();
 
             var stats = _service.Stats;
@@ -312,7 +314,9 @@ namespace OneNet
             return texture;
         }
 
-        private static Color PingColor(int ping) => ping < 80 ? Good : ping < 150 ? Warn : Bad;
+        private static Color PingColor(int ping) => ping < 150 ? Good : ping < 300 ? Warn : Bad;
+
+        private static Color ServerPingColor(int ping) => ping < 80 ? Good : ping < 150 ? Warn : Bad;
 
         private static float UiScale()
         {

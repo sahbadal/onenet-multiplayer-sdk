@@ -38,6 +38,7 @@ namespace OneNet
         public NetworkSimulation Simulation { get; private set; }
         public bool IsSimulating => Simulation != null && Simulation.Enabled;
         public bool OverlayVisible { get; set; }
+        public int ServerPing => _backend.Find<IServerRttProvider>()?.ServerRttMs ?? -1;
 
         public int AveragePing
         {

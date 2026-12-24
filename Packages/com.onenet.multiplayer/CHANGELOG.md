@@ -45,3 +45,6 @@
 - Setup Window Test tab: build the open scene and play with 2-4 players (extra players run as small desktop windows).
 - Game profiles (Casual, Competitive, Turn-based, Large World) and a Run In Background validation rule.
 - Fusion adapter sends small messages as static RPCs (real unreliable channel, one broadcast for all players); large messages fall back to data streaming. The adapter assembly is weaved automatically via FUSION_FORCE_WEAVING.
+- Server ping (backend RTT) in diagnostics via the optional `IServerRttProvider`; Fusion implements it. Ping colours tuned for relayed Shared mode.
+- Region validation tip when the region is auto with an online backend.
+- Fusion sends host-targeted messages straight to the Shared mode master client.

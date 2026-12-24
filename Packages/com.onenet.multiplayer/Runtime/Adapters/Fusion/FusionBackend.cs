@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace OneNet.PhotonFusion
 {
-    public sealed class FusionBackend : INetworkBackend, IRoomListBackend
+    public sealed class FusionBackend : INetworkBackend, IRoomListBackend, IServerRttProvider
     {
         public const string BackendId = "fusion";
 
@@ -48,6 +48,24 @@ namespace OneNet.PhotonFusion
         public int LocalPlayerId => _runner != null && _runner.IsRunning ? _runner.LocalPlayer.PlayerId : PlayerIds.None;
         public string SessionName => IsConnected ? _runner.SessionInfo.Name : null;
         public bool IsBrowsing => _lobbyRunner != null;
+
+        public int ServerRttMs
+        {
+            get
+            {
+                if (!IsConnected) return -1;
+                try
+                {
+                    double rtt = _runner.GetPlayerRtt(PlayerRef.None);
+                    if (rtt <= 0) rtt = _runner.GetPlayerRtt(_runner.LocalPlayer);
+                    return rtt > 0 ? (int)Math.Round(rtt * 1000.0) : -1;
+                }
+                catch
+                {
+                    return -1;
+                }
+            }
+        }
 
         public event Action<int> PlayerJoined;
         public event Action<int> PlayerLeft;
@@ -211,9 +229,8 @@ namespace OneNet.PhotonFusion
                     break;
 
                 case MessageTarget.Host:
-                    // Shared mode has no fixed host address, so receivers drop it unless they are the master client.
                     if (IsHost) Loopback(payload);
-                    else Broadcast(payload, FlagHostOnly, delivery);
+                    else SendToHost(payload, delivery);
                     break;
 
                 case MessageTarget.Player:
@@ -331,6 +348,23 @@ namespace OneNet.PhotonFusion
             int localId = LocalPlayerId;
             foreach (var pair in _players)
                 if (pair.Key != localId) Stream(pair.Value, packet);
+        }
+
+        private void SendToHost(ArraySegment<byte> payload, DeliveryMode delivery)
+        {
+            // The Shared mode master client acts as host. If it can't be resolved, receivers filter a broadcast instead.
+            PlayerRef master;
+            try
+            {
+                master = _runner.GetMasterClient();
+            }
+            catch
+            {
+                master = PlayerRef.None;
+            }
+
+            if (master != PlayerRef.None && _players.ContainsKey(master.PlayerId)) SendTo(master, payload, delivery);
+            else Broadcast(payload, FlagHostOnly, delivery);
         }
 
         private void SendTo(PlayerRef player, ArraySegment<byte> payload, DeliveryMode delivery)
