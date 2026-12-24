@@ -48,3 +48,4 @@
 - Server ping (backend RTT) in diagnostics via the optional `IServerRttProvider`; Fusion implements it. Ping colours tuned for relayed Shared mode.
 - Region validation tip when the region is auto with an online backend.
 - Fusion sends host-targeted messages straight to the Shared mode master client.
+- Runtime UI kit (`OneNetUI`): main menu, quick match, create/private rooms, join by code, room browser, connecting screen, room HUD with player list, chat and error toasts. Added from Tools > OneNet > Add Multiplayer UI; styled with `OneNetUITheme`. Compiles only when Unity UI (uGUI) is installed.

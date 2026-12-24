@@ -1,0 +1,25 @@
+{
+    "name": "OneNet.UI",
+    "rootNamespace": "OneNet.UI",
+    "references": [
+        "OneNet.Core",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONENET_UGUI"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.ugui",
+            "expression": "1.0.0",
+            "define": "ONENET_UGUI"
+        }
+    ],
+    "noEngineReferences": false
+}

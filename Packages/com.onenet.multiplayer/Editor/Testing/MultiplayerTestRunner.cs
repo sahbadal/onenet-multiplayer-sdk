@@ -69,7 +69,19 @@ namespace OneNet.Editor
                 options = BuildOptions.Development
             };
 
-            var report = BuildPipeline.BuildPlayer(options);
+            // Test windows can be resized without stretching the picture; the project setting is restored after the build.
+            bool resizable = PlayerSettings.resizableWindow;
+            PlayerSettings.resizableWindow = true;
+
+            BuildReport report;
+            try
+            {
+                report = BuildPipeline.BuildPlayer(options);
+            }
+            finally
+            {
+                PlayerSettings.resizableWindow = resizable;
+            }
             if (report.summary.result != BuildResult.Succeeded)
             {
                 OneNetLog.Error("Setup", $"Test build failed ({report.summary.result}). See the console for details.");
