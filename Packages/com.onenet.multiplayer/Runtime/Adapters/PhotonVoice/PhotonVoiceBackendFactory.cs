@@ -15,6 +15,8 @@ namespace OneNet.PhotonVoiceAdapter
         public string DisplayName => "Photon Voice (Fusion)";
         public int Priority => 100;
 
+        public bool Supports(string networkBackendId) => networkBackendId == OneNet.PhotonFusion.FusionBackend.BackendId;
+
         public bool IsAvailable
         {
             get

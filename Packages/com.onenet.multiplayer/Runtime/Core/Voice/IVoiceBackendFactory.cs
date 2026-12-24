@@ -9,6 +9,9 @@ namespace OneNet
         int Priority { get; }
         bool IsAvailable { get; }
 
+        // Whether this voice backend works with the given network backend id (for example "fusion").
+        bool Supports(string networkBackendId);
+
         IVoiceBackend Create();
     }
 

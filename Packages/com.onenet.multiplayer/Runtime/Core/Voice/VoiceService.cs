@@ -22,6 +22,7 @@ namespace OneNet
         private IPlayers _players;
         private VoiceOptions _options;
         private SessionOptions _sessionOptions;
+        private string _networkBackendId;
         private CancellationTokenSource _lifetime;
         private VoiceMode _mode;
         private bool _muted;
@@ -85,11 +86,12 @@ namespace OneNet
             _mode = _options.Mode;
             _muted = _options.MuteOnStart;
             _lifetime = new CancellationTokenSource();
+            if (context.Services.TryGet(out INetworkBackend network)) _networkBackendId = network.Id;
 
             if (_options.Enabled)
             {
                 _backend = _createBackend();
-                if (_backend == null) Log.Warning(OneNetErrors.Voice.NotAvailable.ToString());
+                if (_backend == null) Log.Warning(OneNetErrors.Voice.NotAvailable.With($"No voice backend works with '{_networkBackendId ?? "none"}'.").ToString());
                 else _backend.Disconnected += OnBackendDisconnected;
             }
 
@@ -304,9 +306,9 @@ namespace OneNet
             SafeEvents.Invoke(ConnectionChanged, false);
         }
 
-        private static IVoiceBackend CreateFromRegistry()
+        private IVoiceBackend CreateFromRegistry()
         {
-            var factory = VoiceBackendRegistry.ResolveBest();
+            var factory = VoiceBackendRegistry.ResolveBest(_networkBackendId);
             if (factory == null) return null;
 
             Log.Info($"Using voice backend: {factory.DisplayName}");

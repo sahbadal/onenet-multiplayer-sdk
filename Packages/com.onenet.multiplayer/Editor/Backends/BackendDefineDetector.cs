@@ -11,7 +11,8 @@ namespace OneNet.Editor
         private static readonly (string Define, string TypeName)[] Backends =
         {
             ("ONENET_FUSION", "Fusion.NetworkRunner, Fusion.Runtime"),
-            ("ONENET_PHOTON_VOICE", "Photon.Voice.Fusion.FusionVoiceClient, PhotonVoice.Fusion")
+            ("ONENET_PHOTON_VOICE", "Photon.Voice.Fusion.FusionVoiceClient, PhotonVoice.Fusion"),
+            ("ONENET_NGO", "Unity.Netcode.NetworkManager, Unity.Netcode.Runtime")
         };
 
         private static readonly NamedBuildTarget[] Targets =

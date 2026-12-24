@@ -30,11 +30,12 @@ namespace OneNet
             Factories[factory.Id] = factory;
         }
 
-        public static IVoiceBackendFactory ResolveBest()
+        public static IVoiceBackendFactory ResolveBest(string networkBackendId = null)
         {
             EnsureDiscovered();
             return Factories.Values
                 .Where(factory => factory.IsAvailable)
+                .Where(factory => networkBackendId == null || factory.Supports(networkBackendId))
                 .OrderByDescending(factory => factory.Priority)
                 .ThenBy(factory => factory.Id, StringComparer.Ordinal)
                 .FirstOrDefault();
