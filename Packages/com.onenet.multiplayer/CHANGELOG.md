@@ -44,3 +44,4 @@
 - Runtime `NetworkSimulation` controls (live latency, jitter and loss sliders); changes are never saved to the settings asset.
 - Setup Window Test tab: build the open scene and play with 2-4 players (extra players run as small desktop windows).
 - Game profiles (Casual, Competitive, Turn-based, Large World) and a Run In Background validation rule.
+- Fusion adapter sends small messages as static RPCs (real unreliable channel, one broadcast for all players); large messages fall back to data streaming. The adapter assembly is weaved automatically via FUSION_FORCE_WEAVING.

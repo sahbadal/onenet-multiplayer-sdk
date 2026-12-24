@@ -23,7 +23,11 @@ namespace OneNet.PhotonFusion
         private const int OneNetKey = 0x4F4E4554;
         private const byte FlagHostOnly = 1;
 
+        // Fusion RPCs on the normal channels are limited to 512 bytes; bigger messages use data streaming.
+        private const int MaxRpcPacketBytes = 448;
+
         private static readonly ModuleLog Log = new ModuleLog("Fusion");
+        private static readonly Dictionary<NetworkRunner, FusionBackend> ByRunner = new Dictionary<NetworkRunner, FusionBackend>();
 
         private readonly Dictionary<int, PlayerRef> _players = new Dictionary<int, PlayerRef>();
         private readonly Queue<byte[]> _loopback = new Queue<byte[]>();
@@ -33,8 +37,7 @@ namespace OneNet.PhotonFusion
         private FusionCallbacks _callbacks;
         private bool _starting;
         private bool _stopping;
-        private bool _warnedUnreliable;
-        private int _sendSequence;
+        private int _streamSequence;
 
         public string Id => BackendId;
         public BackendCapabilities Capabilities => SupportedCapabilities;
@@ -53,6 +56,9 @@ namespace OneNet.PhotonFusion
         public event Action<IReadOnlyList<RoomInfo>> RoomListUpdated;
 
         private FusionCallbacks Callbacks => _callbacks ??= new FusionCallbacks(this);
+
+        internal static FusionBackend ForRunner(NetworkRunner runner) =>
+            runner != null && ByRunner.TryGetValue(runner, out var backend) ? backend : null;
 
         public async Task<Result> StartAsync(SessionStartArgs args, CancellationToken cancellationToken)
         {
@@ -81,6 +87,7 @@ namespace OneNet.PhotonFusion
 
             var runner = CreateRunner("[OneNet] Fusion Runner");
             _runner = runner;
+            ByRunner[runner] = this;
             _starting = true;
 
             StartGameResult result;
@@ -192,32 +199,26 @@ namespace OneNet.PhotonFusion
         {
             if (!IsConnected) return;
 
-            if (delivery == DeliveryMode.Unreliable && !_warnedUnreliable)
-            {
-                _warnedUnreliable = true;
-                Log.Info("Unreliable messages are sent reliably on Fusion for now.");
-            }
-
             switch (target)
             {
                 case MessageTarget.All:
                     Loopback(payload);
-                    SendToOthers(payload, 0);
+                    Broadcast(payload, 0, delivery);
                     break;
 
                 case MessageTarget.Others:
-                    SendToOthers(payload, 0);
+                    Broadcast(payload, 0, delivery);
                     break;
 
                 case MessageTarget.Host:
                     // Shared mode has no fixed host address, so receivers drop it unless they are the master client.
                     if (IsHost) Loopback(payload);
-                    else SendToOthers(payload, FlagHostOnly);
+                    else Broadcast(payload, FlagHostOnly, delivery);
                     break;
 
                 case MessageTarget.Player:
                     if (playerId == LocalPlayerId) Loopback(payload);
-                    else if (_players.TryGetValue(playerId, out var player)) SendPacket(player, payload, 0);
+                    else if (_players.TryGetValue(playerId, out var player)) SendTo(player, payload, delivery);
                     break;
             }
         }
@@ -291,20 +292,73 @@ namespace OneNet.PhotonFusion
             RoomListUpdated?.Invoke(rooms);
         }
 
+        internal void HandleRpc(int senderId, byte[] packet, DeliveryMode delivery) =>
+            Deliver(senderId, packet, delivery);
+
         internal void HandleData(NetworkRunner runner, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> data)
         {
             if (runner != _runner) return;
 
-            // Fusion does not report the original sender in Shared mode, so the sender id travels in the key.
+            // Fusion does not report the original sender of streamed data in Shared mode, so it travels in the key.
             key.GetInts(out int keyId, out _, out int senderId, out _);
-            if (keyId != OneNetKey || data.Length < 1) return;
+            if (keyId != OneNetKey) return;
 
-            byte flags = data[0];
+            Deliver(senderId > 0 ? senderId : sender.PlayerId, data.ToArray(), DeliveryMode.Reliable);
+        }
+
+        private void Deliver(int senderId, byte[] packet, DeliveryMode delivery)
+        {
+            if (packet.Length < 1) return;
+
+            byte flags = packet[0];
             if ((flags & FlagHostOnly) != 0 && !IsHost) return;
 
-            // Fusion's span is only valid during the callback, so the payload is copied.
-            var payload = data.Slice(1).ToArray();
-            MessageReceived?.Invoke(senderId > 0 ? senderId : sender.PlayerId, new ArraySegment<byte>(payload), DeliveryMode.Reliable);
+            MessageReceived?.Invoke(senderId, new ArraySegment<byte>(packet, 1, packet.Length - 1), delivery);
+        }
+
+        private void Broadcast(ArraySegment<byte> payload, byte flags, DeliveryMode delivery)
+        {
+            if (_players.Count <= 1) return;
+
+            var packet = Pack(payload, flags);
+            if (packet.Length <= MaxRpcPacketBytes)
+            {
+                if (delivery == DeliveryMode.Reliable) OneNetFusionRpc.Rpc_Reliable(_runner, packet);
+                else OneNetFusionRpc.Rpc_Unreliable(_runner, packet);
+                return;
+            }
+
+            int localId = LocalPlayerId;
+            foreach (var pair in _players)
+                if (pair.Key != localId) Stream(pair.Value, packet);
+        }
+
+        private void SendTo(PlayerRef player, ArraySegment<byte> payload, DeliveryMode delivery)
+        {
+            var packet = Pack(payload, 0);
+            if (packet.Length <= MaxRpcPacketBytes)
+            {
+                if (delivery == DeliveryMode.Reliable) OneNetFusionRpc.Rpc_ReliableTo(_runner, player, packet);
+                else OneNetFusionRpc.Rpc_UnreliableTo(_runner, player, packet);
+                return;
+            }
+
+            Stream(player, packet);
+        }
+
+        private void Stream(PlayerRef player, byte[] packet)
+        {
+            // Fusion treats data with the same key as one transfer, so every message gets its own key.
+            var key = ReliableKey.FromInts(OneNetKey, unchecked(++_streamSequence), LocalPlayerId);
+            _runner.SendReliableDataToPlayer(player, key, packet);
+        }
+
+        private static byte[] Pack(ArraySegment<byte> payload, byte flags)
+        {
+            var packet = new byte[payload.Count + 1];
+            packet[0] = flags;
+            if (payload.Count > 0) Buffer.BlockCopy(payload.Array, payload.Offset, packet, 1, payload.Count);
+            return packet;
         }
 
         private NetworkRunner CreateRunner(string objectName)
@@ -347,25 +401,9 @@ namespace OneNet.PhotonFusion
             _loopback.Clear();
 
             if (runner == null) return;
+            ByRunner.Remove(runner);
             runner.RemoveCallbacks(Callbacks);
             if (runner.gameObject != null) Object.Destroy(runner.gameObject);
-        }
-
-        private void SendToOthers(ArraySegment<byte> payload, byte flags)
-        {
-            int localId = LocalPlayerId;
-            foreach (var pair in _players)
-                if (pair.Key != localId) SendPacket(pair.Value, payload, flags);
-        }
-
-        private void SendPacket(PlayerRef player, ArraySegment<byte> payload, byte flags)
-        {
-            var packet = new byte[payload.Count + 1];
-            packet[0] = flags;
-            if (payload.Count > 0) Buffer.BlockCopy(payload.Array, payload.Offset, packet, 1, payload.Count);
-            // Fusion treats data with the same key as one transfer, so every message gets its own key.
-            var key = ReliableKey.FromInts(OneNetKey, unchecked(++_sendSequence), LocalPlayerId);
-            _runner.SendReliableDataToPlayer(player, key, packet);
         }
 
         private void Loopback(ArraySegment<byte> payload)
