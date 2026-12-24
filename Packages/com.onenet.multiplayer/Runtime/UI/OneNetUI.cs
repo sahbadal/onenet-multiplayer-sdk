@@ -27,6 +27,9 @@ namespace OneNet.UI
         [SerializeField] private bool showRoomInfo = true;
 
         [SerializeField] private bool showChat = true;
+        [Tooltip("Mic and push-to-talk buttons in the room panel when a voice backend is installed.")]
+        [SerializeField] private bool showVoice = true;
+
 
         [Tooltip("Event name used for chat messages.")]
         [SerializeField] private string chatEvent = "onenet.chat";
@@ -50,6 +53,9 @@ namespace OneNet.UI
         private InputField _chatInput;
         private Button _browseButton;
         private Button _copyButton;
+        private Button _micButton;
+        private Button _talkButton;
+        private RectTransform _voiceRow;
         private Text _connectingLabel;
         private Text _roomLabel;
         private Text _playersHeader;
@@ -114,6 +120,8 @@ namespace OneNet.UI
             players.PlayerUpdated += OnPlayersChanged;
 
             Multiplayer.Lobby.RoomsChanged += OnRoomsChanged;
+            Multiplayer.Voice.SpeakingChanged += OnSpeakingChanged;
+            Multiplayer.Voice.ConnectionChanged += OnVoiceConnectionChanged;
             _chatSubscription = Multiplayer.Events.OnText(chatEvent, OnChat);
             Multiplayer.OnShutdown += Unhook;
 
@@ -143,6 +151,8 @@ namespace OneNet.UI
             players.PlayerUpdated -= OnPlayersChanged;
 
             Multiplayer.Lobby.RoomsChanged -= OnRoomsChanged;
+            Multiplayer.Voice.SpeakingChanged -= OnSpeakingChanged;
+            Multiplayer.Voice.ConnectionChanged -= OnVoiceConnectionChanged;
         }
 
         private void Build()
@@ -210,6 +220,15 @@ namespace OneNet.UI
             _copyButton = _ui.AddButton(panel, "Copy Code", CopyCode);
             _playersHeader = _ui.AddLabel(panel, "Players", _ui.Theme.MutedText);
             _playerList = _ui.AddGroup(panel);
+            _voiceRow = _ui.AddRow(panel);
+            _micButton = _ui.AddButton(_voiceRow, "Mic On", ToggleMute);
+            UIFactory.Flexible(_micButton);
+            _talkButton = _ui.AddButton(_voiceRow, "Hold to Talk", null, primary: true);
+            UIFactory.Flexible(_talkButton);
+            _talkButton.gameObject.AddComponent<HoldButton>().HeldChanged += held =>
+            {
+                if (Multiplayer.IsReady) Multiplayer.Voice.PushToTalk = held;
+            };
             _ui.AddButton(panel, "Leave", Leave);
             _hud = panel.gameObject;
         }
@@ -258,6 +277,7 @@ namespace OneNet.UI
 
             if (!inRoom) return;
             RefreshRoom();
+            RefreshVoice();
             RefreshPlayers();
         }
 
@@ -280,11 +300,42 @@ namespace OneNet.UI
             foreach (var player in players.All)
             {
                 string name = player.IsLocal ? $"{player.Nickname}  (you)" : player.Nickname;
-                _ui.AddLabel(_playerList, name, player.IsLocal ? _ui.Theme.Accent : _ui.Theme.Text);
+                bool talking = Multiplayer.Voice.IsSpeaking(player.Id);
+                if (talking) name += "  (talking)";
+                _ui.AddLabel(_playerList, name, talking ? _ui.Theme.Success : player.IsLocal ? _ui.Theme.Accent : _ui.Theme.Text);
             }
         }
 
         private void OnStateChanged(SessionState state) => Refresh();
+
+        private void RefreshVoice()
+        {
+            if (_voiceRow == null || !_hooked) return;
+
+            var voice = Multiplayer.Voice;
+            bool visible = showVoice && voice.IsAvailable;
+            _voiceRow.gameObject.SetActive(visible);
+            if (!visible) return;
+
+            _micButton.GetComponentInChildren<Text>().text = voice.IsMuted ? "Mic Off" : "Mic On";
+            _micButton.interactable = voice.IsConnected;
+            _talkButton.gameObject.SetActive(voice.Mode == VoiceMode.PushToTalk);
+            _talkButton.interactable = voice.IsConnected && !voice.IsMuted;
+        }
+
+        private void ToggleMute()
+        {
+            if (!Multiplayer.IsReady) return;
+            Multiplayer.Voice.IsMuted = !Multiplayer.Voice.IsMuted;
+            RefreshVoice();
+        }
+
+        private void OnSpeakingChanged(int playerId, bool talking)
+        {
+            if (Multiplayer.Session.IsConnected) RefreshPlayers();
+        }
+
+        private void OnVoiceConnectionChanged(bool connected) => RefreshVoice();
 
         private void OnJoined()
         {

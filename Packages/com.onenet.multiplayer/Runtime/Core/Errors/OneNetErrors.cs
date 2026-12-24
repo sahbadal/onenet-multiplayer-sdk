@@ -128,5 +128,16 @@ namespace OneNet
                 "ON-OBJECT-005", "This object does not allow ownership requests.",
                 "Enable Allow Ownership Requests on its NetworkEntity.");
         }
+
+        public static class Voice
+        {
+            public static readonly OneNetError NotAvailable = new OneNetError(
+                "ON-VOICE-001", "Voice is not available.",
+                "Enable Voice in Tools > OneNet > Settings and install a voice backend (Photon Voice: Fusion Hub > Addons > Voice).");
+
+            public static readonly OneNetError ConnectFailed = new OneNetError(
+                "ON-VOICE-002", "Could not connect voice.",
+                "Check the Voice App ID, the region and your internet connection.");
+        }
     }
 }

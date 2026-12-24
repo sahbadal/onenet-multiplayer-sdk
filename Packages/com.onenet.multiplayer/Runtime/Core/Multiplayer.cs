@@ -24,6 +24,7 @@ namespace OneNet
         public static IEvents Events => GetService<IEvents>();
         public static IPlayers Players => GetService<IPlayers>();
         public static IObjects Objects => GetService<IObjects>();
+        public static IVoice Voice => GetService<IVoice>();
         public static IDiagnostics Diagnostics => GetService<IDiagnostics>();
 
         public static string BackendId => TryGetBackend(out var backend) ? backend.Id : null;
@@ -116,6 +117,7 @@ namespace OneNet
             new EventsService(),
             new PlayersService(),
             new ObjectsService(),
+            new VoiceService(),
             new SyncService(),
             new NetVarService(),
             new DiagnosticsService()

@@ -49,3 +49,5 @@
 - Region validation tip when the region is auto with an online backend.
 - Fusion sends host-targeted messages straight to the Shared mode master client.
 - Runtime UI kit (`OneNetUI`): main menu, quick match, create/private rooms, join by code, room browser, connecting screen, room HUD with player list, chat and error toasts. Added from Tools > OneNet > Add Multiplayer UI; styled with `OneNetUITheme`. Compiles only when Unity UI (uGUI) is installed.
+- `Multiplayer.Voice`: backend-agnostic voice API (mute, voice activation or push-to-talk, per-player speaking state and volume, spatial voice option, auto connect with the session) and `IVoiceBackend` adapter interface with auto-discovery.
+- UI kit: Mic On/Off and Hold to Talk buttons, speaking players highlighted. Validation rule for voice enabled without a backend. `ON-VOICE-*` errors.

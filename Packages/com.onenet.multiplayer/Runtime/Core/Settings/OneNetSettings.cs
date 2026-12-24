@@ -75,6 +75,7 @@ namespace OneNet
             objects.Sanitize();
             events.Sanitize();
             sync.Sanitize();
+            voice.Sanitize();
             diagnostics.Sanitize();
         }
 
